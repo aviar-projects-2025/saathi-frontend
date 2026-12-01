@@ -174,6 +174,33 @@ export default function CreatePostModal({
   // ★ TC-12 — resolved placeholders for the current room
   const placeholders = ROOM_PLACEHOLDERS[room] || GENERIC_PLACEHOLDER;
 
+  const sanitizeNotes = (value = "") => {
+    let text = value;
+
+    // 1. Remove email addresses
+    text = text.replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      ""
+    );
+
+    // 2. Remove incomplete email addresses while typing
+    text = text.replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]*$/i,
+      ""
+    );
+
+    // 3. Remove phone numbers (10 or more digits)
+    text = text.replace(
+      /(?:\+?\d[\d\s().-]*)/g,
+      (match) => {
+        const digits = match.replace(/\D/g, "");
+        return digits.length >= 10 ? "" : match;
+      }
+    );
+
+    return text;
+  };
+
   return (
     <Box
       sx={{
@@ -440,10 +467,13 @@ export default function CreatePostModal({
                 minRows={4}
                 label="Details (optional)"
                 value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                // ★ TC-12: room-aware placeholder
+                onChange={(e) => setDetails(sanitizeNotes(e.target.value))}
                 placeholder={placeholders.details}
-                sx={{ "& .MuiInputBase-input": { fontSize: { xs: "0.92rem", sm: "1rem" } } }}
+                sx={{
+                  "& .MuiInputBase-input": {
+                    fontSize: { xs: "0.92rem", sm: "1rem" },
+                  },
+                }}
               />
 
               <Box sx={{ width: "100%", minWidth: 0, "& img": { maxWidth: "100%", height: "auto" } }}>

@@ -202,20 +202,43 @@ const matchesFilters = (ride, filters, searchFrom, searchDestination, userLocati
 };
 
 /* ─────────── Welcome Banner Component ─────────── */
-function WelcomeBanner({ firstName, onPostRide, onFindRide, onDismiss, postDisabled = false }) {
 
+function WelcomeBanner({
+  firstName,
+  onPostRide,
+  onFindRide,
+  onDismiss,
+  postDisabled = false,
+}) {
   const pillBtn = {
     textTransform: "none",
     fontWeight: 700,
-    fontSize: { xs: 13.5, sm: 13.5 },
-    minHeight: { xs: 44, sm: 40 },
-    px: 2.5,
-    py: 1,
+    fontSize: { xs: 13, sm: 13.5 },
+    minHeight: 42,
+    px: { xs: 2, sm: 2.5 },
     borderRadius: 999,
     width: { xs: "100%", sm: "auto" },
-    whiteSpace: "normal",
-    lineHeight: 1.25,
+    minWidth: { sm: 155 },
+    whiteSpace: "nowrap",
   };
+
+  const features = [
+    {
+      icon: "🚗",
+      title: "Post a Ride",
+      description: "Offer available seats when you're driving somewhere.",
+    },
+    {
+      icon: "🔍",
+      title: "Find a Ride",
+      description: "Discover rides shared by other community members.",
+    },
+    {
+      icon: "👥",
+      title: "Invite Friends",
+      description: "Share your referral link with people you trust.",
+    },
+  ];
 
   return (
     <Paper
@@ -227,116 +250,182 @@ function WelcomeBanner({ firstName, onPostRide, onFindRide, onDismiss, postDisab
         mb: { xs: 2, sm: 2.5 },
         borderRadius: { xs: 2.5, sm: 3 },
         overflow: "hidden",
-        background: "linear-gradient(135deg, #FFF3E0 0%, #FFE0B2 50%, #FFCC80 100%)",
-        border: "1px solid #FFB74D",
+        background:
+          "linear-gradient(120deg, #FFF8EF 0%, #FFE8CC 55%, #FFD39B 100%)",
+        border: "1px solid #FFCC80",
       }}
     >
+      {/* Dismiss Button */}
       <IconButton
-        aria-label="dismiss welcome banner"
+        aria-label="Dismiss welcome banner"
         onClick={onDismiss}
         size="small"
         sx={{
           position: "absolute",
-          top: { xs: 6, sm: 10 },
-          right: { xs: 6, sm: 10 },
-          width: { xs: 40, sm: 34 },
-          height: { xs: 40, sm: 34 },
-          color: "#A85F00",
-          bgcolor: "rgba(255,255,255,0.5)",
-          "&:hover": { bgcolor: "rgba(255,255,255,0.8)" },
+          top: { xs: 8, sm: 12 },
+          right: { xs: 8, sm: 12 },
+          width: 34,
+          height: 34,
+          color: "#8B4513",
+          bgcolor: "rgba(255,255,255,0.65)",
           zIndex: 2,
+          "&:hover": {
+            bgcolor: "#fff",
+          },
         }}
       >
-        <CloseIcon sx={{ fontSize: 18 }} />
+        <CloseIcon sx={{ fontSize: 19 }} />
       </IconButton>
 
       <Box
         sx={{
           p: { xs: 2, sm: 2.5, md: 3 },
-          pr: { xs: 6.5, sm: 7, md: 8 },
-          maxWidth: { md: 820 },
+          pr: { xs: 5.5, sm: 6, md: 7 },
         }}
       >
+        {/* Welcome Heading */}
+        <Box sx={{ mb: 1.5 }}>
+          <Typography
+            sx={{
+              fontSize: { xs: 17, sm: 19, md: 21 },
+              fontWeight: 800,
+              color: "#8B4513",
+              lineHeight: 1.4,
+              overflowWrap: "anywhere",
+            }}
+          >
+            🙏 Welcome to Saathi, {firstName}!
+          </Typography>
+
+          <Typography
+            sx={{
+              fontSize: { xs: 12.5, sm: 13.5 },
+              color: "#6D4C41",
+              lineHeight: 1.7,
+              mt: 0.75,
+              maxWidth: 750,
+            }}
+          >
+            Saathi is a trusted community rideshare app built exclusively
+            for our Indian community in the US. Join through a personal
+            invitation from someone you trust and travel together safely.
+          </Typography>
+        </Box>
+
+        <Divider
+          sx={{
+            borderColor: "rgba(139,69,19,0.15)",
+            my: { xs: 1.5, sm: 2 },
+          }}
+        />
+
+        {/* Features Heading */}
         <Typography
           sx={{
-            fontSize: { xs: 16, sm: 18, md: 20 },
+            fontSize: { xs: 13, sm: 14 },
             fontWeight: 800,
-            color: "#8B4513",
+            color: "#5D4037",
             mb: 1.5,
-            lineHeight: 1.3,
-            overflowWrap: "anywhere",
-          }}
-        >
-          🙏 Welcome to Saathi, {firstName}!
-        </Typography>
-
-        <Typography
-          sx={{
-            fontSize: { xs: 12.5, sm: 13.5, md: 14 },
-            color: "#5D4037",
-            lineHeight: 1.65,
-            mb: 2,
-            maxWidth: 680,
-          }}
-        >
-          Saathi is a community rideshare app built exclusively for our Indian community in the US.
-          You can only join through a personal invite from someone you trust.
-        </Typography>
-
-        <Typography
-          sx={{
-            fontSize: { xs: 12.5, sm: 13, md: 13.5 },
-            color: "#5D4037",
-            fontWeight: 600,
-            mb: 1.25,
           }}
         >
           Here's what you can do:
         </Typography>
 
-        <Stack spacing={1} sx={{ mb: { xs: 2, sm: 2.5 } }}>
-          {[
-            { icon: "🚗", bold: "Post a Ride", rest: " — offer seats if you're driving somewhere" },
-            { icon: "🔍", bold: "Find a Ride", rest: " — search for rides others have posted" },
-            { icon: "👥", bold: "Invite Friends", rest: " — share your referral link with people you trust" },
-          ].map((item) => (
-            <Box key={item.bold} sx={{ display: "flex", alignItems: "flex-start", gap: 1, minWidth: 0 }}>
-              <Typography sx={{ fontSize: { xs: 14, sm: 15 }, lineHeight: 1.4, flexShrink: 0 }}>{item.icon}</Typography>
+        {/* Feature List */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "repeat(3, minmax(0, 1fr))",
+            },
+            gap: { xs: 1.25, sm: 1.5 },
+            mb: { xs: 2, sm: 2.5 },
+          }}
+        >
+          {features.map((item) => (
+            <Box
+              key={item.title}
+              sx={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 1.2,
+                minWidth: 0,
+                p: { xs: 1, sm: 1.25 },
+                borderRadius: 2,
+                bgcolor: "rgba(255,255,255,0.45)",
+              }}
+            >
               <Typography
                 sx={{
-                  fontSize: { xs: 12.5, sm: 13, md: 13.5 },
-                  color: "#4E342E",
-                  lineHeight: 1.5,
-                  minWidth: 0,
-                  overflowWrap: "anywhere",
+                  fontSize: 20,
+                  lineHeight: 1.3,
+                  flexShrink: 0,
                 }}
               >
-                <strong>{item.bold}</strong>{item.rest}
+                {item.icon}
               </Typography>
+
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  sx={{
+                    fontSize: { xs: 12.5, sm: 13 },
+                    fontWeight: 800,
+                    color: "#8B4513",
+                    mb: 0.25,
+                  }}
+                >
+                  {item.title}
+                </Typography>
+
+                <Typography
+                  sx={{
+                    fontSize: { xs: 11.5, sm: 12 },
+                    color: "#5D4037",
+                    lineHeight: 1.5,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {item.description}
+                </Typography>
+              </Box>
             </Box>
           ))}
-        </Stack>
+        </Box>
 
+        {/* Action Buttons */}
         <Stack
           direction={{ xs: "column", sm: "row" }}
-          spacing={{ xs: 1, sm: 1.25 }}
-          alignItems={{ xs: "stretch", sm: "center" }}
+          spacing={1.25}
+          alignItems={{ xs: "center", sm: "center" }}
+          justifyContent={{ xs: "center", sm: "flex-start" }}
         >
           <Button
             variant="contained"
             onClick={onPostRide}
             disabled={postDisabled}
-            title={postDisabled ? "Complete your profile to post a ride" : ""}
+            title={
+              postDisabled
+                ? "Complete your profile to post a ride"
+                : ""
+            }
             sx={{
               ...pillBtn,
               bgcolor: RUST,
               color: "#fff",
-              boxShadow: "0 2px 8px rgba(200,63,8,0.3)",
-              "&:hover": { bgcolor: RUST_DARK, boxShadow: "0 3px 10px rgba(200,63,8,0.4)" },
+              boxShadow: "0 2px 8px rgba(200,63,8,0.2)",
+              "&:hover": {
+                bgcolor: RUST_DARK,
+              },
+              "&.Mui-disabled": {
+                bgcolor: "#D6A28A",
+                color: "#fff",
+              },
             }}
           >
             Post your first ride →
           </Button>
+
           <Button
             variant="outlined"
             onClick={onFindRide}
@@ -344,8 +433,11 @@ function WelcomeBanner({ firstName, onPostRide, onFindRide, onDismiss, postDisab
               ...pillBtn,
               color: RUST,
               borderColor: RUST,
-              bgcolor: "rgba(255,255,255,0.6)",
-              "&:hover": { bgcolor: "#fff", borderColor: RUST },
+              bgcolor: "rgba(255,255,255,0.65)",
+              "&:hover": {
+                bgcolor: "#fff",
+                borderColor: RUST_DARK,
+              },
             }}
           >
             Find a ride →
@@ -355,6 +447,7 @@ function WelcomeBanner({ firstName, onPostRide, onFindRide, onDismiss, postDisab
     </Paper>
   );
 }
+
 
 export default function FindRides() {
   const theme = useTheme();
