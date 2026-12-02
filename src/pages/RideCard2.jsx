@@ -340,6 +340,7 @@ export default function RideList({ ride, onIcanHelp }) {
             overflow: "hidden",
           }}
         >
+          {console.log(user,'user')}
           <ProtectedAvatar
             src={userProfile || ""}
             alt={userName}

@@ -51,6 +51,7 @@ const Discover = () => {
                 // console.log(res,'res')
                 const riders = res.data?.data || [];
                 const formatted = riders.map((rider, index) => ({
+                    _id : rider?._id,
                     name: `${rider.firstName} ${rider.lastName}`,
                     initials: getInitials(rider.firstName, rider.lastName),
                     rides: rider.completedRideCount,
@@ -61,7 +62,7 @@ const Discover = () => {
                     verified: rider.isVerified,
                 }));
 
-
+                console.log(formatted,'formatted')
                 setTopMembers(formatted);
             } catch (err) {
                 setError(err.message);
@@ -132,6 +133,7 @@ const Discover = () => {
 
                         {!loading && !error && topMembers.map((member, index) => (
                             <Box key={member.name}>
+                                {console.log(member,'member')}
                                 <Box
                                     sx={{
                                         display: "flex",

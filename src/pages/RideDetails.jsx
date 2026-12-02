@@ -53,6 +53,7 @@ import dayjs from "dayjs";
 
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import ProfileModal from "./Avatar";
 
 const TOKENS = {
   paper: "#ffffff", paperDim: "#fdfcfb", ink: "#1C2B33", inkSoft: "#5B6B72",
@@ -132,6 +133,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [anchorEl, setAnchorEl] = useState(null);
   const firstName = request.requestedBy?.firstName || request?.data?.requestBy?.requestedBy?.firstName || "U";
   const lastName = request.requestedBy?.lastName || "";
+  console.log(request.requestedBy,'request')
   const profilePic = request.requestedBy?.profileImageUrl;
   const rejectedReq = Number(request?.rejectedSeats ?? 0);
   const pendingReq = Number(request?.pendingReqSeats ?? 0);
@@ -147,6 +149,8 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [approvalRejectionLoading, setApprovalRejectionLoading] = useState(false);
   const hasStartedBusyRef = useRef(false);
   const [rejectApprovedLoading, setRejectApprovedLoading] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState(null);
 
   useEffect(() => {
     if (!approvalRejectionLoading) { hasStartedBusyRef.current = false; return; }
@@ -203,7 +207,14 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
       <Box sx={{ position: "relative", borderRadius: 1.5, bgcolor: "background.default", border: `1px solid ${TOKENS.line}`, overflow: "hidden" }}>
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, p: { xs: 1.1, sm: 1.4 } }} onClick={() => setOpen((o) => !o)}>
           <Stack direction="row" spacing={1.2} alignItems="center" sx={{ minWidth: 0 }}>
-            <ProtectedAvatar src={profilePic} sx={{ width: { xs: 32, sm: 38 }, height: { xs: 32, sm: 38 }, bgcolor: TOKENS.ink, color: TOKENS.paper, fontFamily: TOKENS.displayFont, fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.9rem" } }}>
+            <ProtectedAvatar
+              src={profilePic}
+              onClick={(event) => {
+                event.stopPropagation();
+                setSelectedProfile(request.requestedBy);
+                setProfileModalOpen(true);
+              }}
+              sx={{ width: { xs: 32, sm: 38 }, height: { xs: 32, sm: 38 }, bgcolor: TOKENS.ink, color: TOKENS.paper, fontFamily: TOKENS.displayFont, fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.9rem" } }}>
               {firstName?.[0]}{lastName?.[0]}
             </ProtectedAvatar>
             <Box sx={{ minWidth: 0 }}>
@@ -343,12 +354,23 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ProfileModal
+        open={profileModalOpen}
+        selectedProfile={selectedProfile}
+        onClose={() => setProfileModalOpen(false)}
+        onMessage={(user) => {
+          setProfileModalOpen(false);
+          setChatUser(user);
+          setChatModalOpen(true);
+        }}
+      />
     </>
   );
 }
 
 export default function RideDetailsModal({
-  ride, requests = [], isCurrentRide, setPendingMembers, showEdit, user, showDelete,
+  ride, requests = [], isCurrentRide, setPendingMembers, showEdit, user, showDelete, isOffer, isAccepted,
   onEdit, onDelete, onClose, onRequestUpdated, onApprove = () => { }, onReject = () => { },
   approveLoading, rejectLoading, viewerIsAcceptedPassenger,
 }) {
@@ -609,7 +631,7 @@ export default function RideDetailsModal({
         </Box>
 
         {/* ★ TC-1: notes are fine to show publicly (no phone numbers enforced already) */}
-        {ride?.notes != null && ride.notes !== "" && (
+        {ride?.notes != null && isOffer && ride.notes !== "" && (
           <Box sx={{ width: "100%", mt: 2, mb: 2 }}>
             <Field icon={PhoneIcon} label="Contact / Notes" value={ride.notes} span />
           </Box>

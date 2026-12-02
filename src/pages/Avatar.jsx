@@ -127,6 +127,8 @@ const ProfileModal = ({
     const user = useUser();
     const { openChatWith } = useChatModal();
 
+    console.log(selectedProfile,'selectedProfile')
+
     const profileId = selectedProfile?._id || selectedProfile?.id;
 
     const currentUserId =
@@ -199,6 +201,8 @@ const ProfileModal = ({
         ...(selectedProfile || {}),
         ...(fullProfile || {}),
     };
+
+    console.log(fullProfile ,'fullProfile ')
 
     const fullName =
         `${p?.firstName || ""} ${p?.lastName || ""}`.trim() ||
@@ -698,23 +702,10 @@ const ProfileModal = ({
                         sx={{
                             width: "100%",
                             boxSizing: "border-box",
-
                             bgcolor: "#FAFAFA",
-
-                            borderRadius: {
-                                xs: 2.5,
-                                sm: 3,
-                            },
-
+                            borderRadius: {xs: 2.5,sm: 3,},
                             border: "1px solid #EEEEEE",
-
-                            py: {
-                                xs: 1.5,
-                                sm: 2,
-                            },
-
-                            px: 1,
-
+                            py: {xs: 1.5,sm: 2,}, px: 1,
                             display: "flex",
                             justifyContent: "space-around",
                             alignItems: "center",
