@@ -51,6 +51,9 @@ import { formatDate } from "../utils/formatDate";
 import { derivePublicLocationLabel } from "../utils/location";
 import dayjs from "dayjs";
 
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+
 const TOKENS = {
   paper: "#ffffff", paperDim: "#fdfcfb", ink: "#1C2B33", inkSoft: "#5B6B72",
   accent: "#C9622A", accentSoft: "#F3E1D2", amber: "#D69A2D", amberSoft: "#FBEFD7",
@@ -246,6 +249,20 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
                 <MoreVerIcon sx={{ color: "text.secondary" }} />
               </IconButton>
             )}
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen((o) => !o);
+              }}
+              sx={{ color: TOKENS.inkSoft, p: 0.5 }}
+            >
+              {open ? (
+                <KeyboardArrowUpIcon />
+              ) : (
+                <KeyboardArrowDownIcon />
+              )}
+            </IconButton>
           </Stack>
         </Box>
 
@@ -378,27 +395,142 @@ export default function RideDetailsModal({
           <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: { xs: "0.65rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(250,246,236,0.7)" }}>Ride Pass</Typography>
         </Stack>
 
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: { xs: 2, md: 3 }, py: 1 }}>
-          <Box sx={{ width: { xs: "34%", md: "30%" }, display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0 }}>
-            <Typography sx={{ fontFamily: TOKENS.displayFont, fontWeight: 800, fontSize: { xs: "1.5rem", md: "2.25rem" }, lineHeight: 1, color: "#fff", letterSpacing: "0.04em" }}>{stationCode(displayFrom || "")}</Typography>
-            <Typography noWrap sx={{ mt: 0.5, minWidth: 0, maxWidth: "100%", textAlign: "left", fontFamily: TOKENS.bodyFont, fontWeight: 600, fontSize: { xs: "0.82rem", md: "0.9rem" }, color: "#F5F5F5", whiteSpace: "normal", overflowWrap: "break-word", wordBreak: "break-word" }}>{displayFrom || "—"}</Typography>
+
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: { xs: 1, sm: 2, md: 3 },
+            py: 1.5,
+            width: "100%",
+          }}
+        >
+          {/* FROM DESTINATION */}
+          <Box
+            sx={{
+              flex: "1 1 35%",
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: { xs: "0.62rem", sm: "0.7rem" },
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: "rgba(255,255,255,0.65)",
+                mb: 0.5,
+              }}
+            >
+              FROM
+            </Typography>
+
+            <Typography
+              sx={{
+                fontFamily: TOKENS.bodyFont,
+                fontWeight: 700,
+                fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
+                color: "#FFFFFF",
+                lineHeight: 1.4,
+                textAlign: "left",
+                overflowWrap: "anywhere",
+                minWidth: 0,
+              }}
+            >
+              {displayFrom || "—"}
+            </Typography>
           </Box>
 
-          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", px: 1 }}>
-            <Box sx={{ width: "100%", display: "flex", alignItems: "center", mb: { xs: 3, sm: 1.5 } }}>
-              <Box sx={{ flex: 1, borderTop: "2px dashed rgba(255,255,255,.30)" }} />
-              <Box sx={{ width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <TravelIcon sx={{ fontSize: 24, color: "#fff" }} />
-              </Box>
-              <Box sx={{ flex: 1, borderTop: "2px dashed rgba(255,255,255,.30)" }} />
+          {/* JOURNEY CONNECTOR */}
+          <Box
+            sx={{
+              flex: "1 1 30%",
+              minWidth: 45,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              pt: 1.5,
+            }}
+          >
+            <Box
+              sx={{
+                flex: 1,
+                borderTop: "2px dashed rgba(255,255,255,0.4)",
+              }}
+            />
+
+            <Box
+              sx={{
+                width: { xs: 34, sm: 40 },
+                height: { xs: 34, sm: 40 },
+                mx: 0.5,
+                borderRadius: "50%",
+                backgroundColor: "rgba(255,255,255,0.13)",
+                border: "1px solid rgba(255,255,255,0.25)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <TravelIcon
+                sx={{
+                  fontSize: { xs: 19, sm: 23 },
+                  color: "#FFFFFF",
+                }}
+              />
             </Box>
+
+            <Box
+              sx={{
+                flex: 1,
+                borderTop: "2px dashed rgba(255,255,255,0.4)",
+              }}
+            />
           </Box>
 
-          <Box sx={{ width: { xs: "34%", md: "30%" }, display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right", minWidth: 0 }}>
-            <Typography sx={{ fontFamily: TOKENS.displayFont, fontWeight: 800, fontSize: { xs: "1.5rem", md: "2.25rem" }, lineHeight: 1, color: "#fff", letterSpacing: "0.04em" }}>{stationCode(displayTo || "")}</Typography>
-            <Typography noWrap sx={{ mt: 0.5, minWidth: 0, maxWidth: "100%", textAlign: "right", fontFamily: TOKENS.bodyFont, fontWeight: 600, fontSize: { xs: "0.82rem", md: "0.9rem" }, color: "#F5F5F5", whiteSpace: "normal", overflowWrap: "break-word", wordBreak: "break-word" }}>{displayTo || "—"}</Typography>
+          {/* TO DESTINATION */}
+          <Box
+            sx={{
+              flex: "1 1 35%",
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-end",
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: { xs: "0.62rem", sm: "0.7rem" },
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                color: "rgba(255,255,255,0.65)",
+                mb: 0.5,
+              }}
+            >
+              TO
+            </Typography>
+
+            <Typography
+              sx={{
+                fontFamily: TOKENS.bodyFont,
+                fontWeight: 700,
+                fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
+                color: "#FFFFFF",
+                lineHeight: 1.4,
+                textAlign: "right",
+                overflowWrap: "anywhere",
+                minWidth: 0,
+              }}
+            >
+              {displayTo || "—"}
+            </Typography>
           </Box>
         </Box>
+
 
         {stamp && (
           <Chip label={stamp?.label} size="small" sx={{ position: "absolute", right: { xs: 14, sm: 20 }, bottom: { xs: -12, sm: -14 }, bgcolor: stamp?.bg, color: stamp?.color, fontFamily: TOKENS.monoFont, fontWeight: 700, fontSize: "0.68rem", letterSpacing: "0.05em", border: `1.5px solid ${stamp?.color}`, transform: "rotate(-4deg)", boxShadow: "0 2px 6px rgba(0,0,0,0.15)" }} />

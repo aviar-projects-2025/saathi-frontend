@@ -549,17 +549,28 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   /* Update helpers */
   const updateOffer = (key, value) => {
     setOfferForm((prev) => ({ ...prev, [key]: value }));
+
     setErrors((prev) => {
       const n = { ...prev };
-      if (value !== "" && value !== null && value !== undefined) delete n[key];
+
+      if (value !== "" && value !== null && value !== undefined) {
+        delete n[key];
+      }
+
       return n;
     });
   };
+
   const updateRequest = (key, value) => {
     setRequestForm((prev) => ({ ...prev, [key]: value }));
+
     setRequestErrors((prev) => {
       const n = { ...prev };
-      if (value !== "" && value !== null && value !== undefined) delete n[key];
+
+      if (value !== "" && value !== null && value !== undefined) {
+        delete n[key];
+      }
+
       return n;
     });
   };
@@ -855,7 +866,23 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
     setTimeConflictMsg("");
   };
   // Strip digits — notes must not contain numbers/phone numbers
-  const sanitizeNotes = (value) => value.replace(/[0-9]/g, "");
+  const sanitizeNotes = (value) => {
+    let sanitized = value;
+
+    // Remove email addresses
+    sanitized = sanitized.replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      ""
+    );
+
+    // Remove 10-digit phone numbers
+    sanitized = sanitized.replace(
+      /(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)/g,
+      ""
+    );
+
+    return sanitized;
+  };
 
   const formatTime12Hour = (time) => {
     if (!time) return "";
@@ -1425,10 +1452,16 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
                   </span>
                 </Typography>
                 <TextField
-                  fullWidth multiline minRows={3} maxRows={8} size={inputSize}
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  maxRows={8}
+                  size={inputSize}
                   placeholder="Add details — pickup area, what you're offering, etc."
                   value={offerForm.description}
-                  onChange={(e) => updateOffer("description", sanitizeNotes(e.target.value))}
+                  onChange={(e) =>
+                    updateOffer("description", sanitizeNotes(e.target.value))
+                  }
                   sx={tfSx}
                 />
               </Box>
@@ -1581,10 +1614,16 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
                   </Typography>
                 </Stack>
                 <TextField
-                  fullWidth multiline minRows={3} maxRows={8} size={inputSize}
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  maxRows={8}
+                  size={inputSize}
                   placeholder="Leaving from the Metro station lot."
                   value={offerForm.notes}
-                  onChange={(e) => updateOffer("notes", sanitizeNotes(e.target.value))}
+                  onChange={(e) =>
+                    updateOffer("notes", sanitizeNotes(e.target.value))
+                  }
                   sx={tfSx}
                 />
               </Box>

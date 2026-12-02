@@ -186,9 +186,27 @@ const Notifications = () => {
         }}
       >
         {uniqueNotifications.length === 0 ? (
-          <Typography sx={{ p: 2, textAlign: "center" }}>
-            No notifications
-          </Typography>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "100%",
+              minHeight: "75vh",
+            }}
+          >
+            <Typography
+              sx={{
+                textAlign: "center",
+                color: "text.secondary",
+                fontSize: 14,
+                fontWeight: 500,
+                p: 2,
+              }}
+            >
+              No notifications
+            </Typography>
+          </Box>
         ) : (
           uniqueNotifications.map((item) => {
             const itemId = getNotificationId(item);

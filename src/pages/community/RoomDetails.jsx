@@ -144,7 +144,7 @@ export default function RoomDetails() {
         {roomId === "immigration" && (
           <Alert
             severity="warning"
-            icon={<GavelIcon sx={{ fontSize: { xs: 20, sm: 22 } }} />}
+            icon={<GavelIcon sx={{ fontSize: { xs: 19, sm: 21, md: 22 } }} />}
             sx={{
               mb: { xs: 1.5, sm: 2 },
               borderRadius: { xs: 1.5, sm: 2 },
@@ -152,21 +152,47 @@ export default function RoomDetails() {
               color: "#7A4A00",
               border: "1px solid #F5C896",
               alignItems: "flex-start",
-              "& .MuiAlert-icon": { color: "#B26A00", mt: "2px" },
+              px: { xs: 1.25, sm: 2 },
+              py: { xs: 1, sm: 1.5 },
+
+              "& .MuiAlert-icon": {
+                color: "#B26A00",
+                mt: "2px",
+                mr: { xs: 1, sm: 1.5 },
+              },
+
               "& .MuiAlert-message": {
-                fontSize: { xs: "0.78rem", sm: "0.84rem", md: "0.88rem" },
-                lineHeight: 1.5,
+                fontSize: { xs: "0.75rem", sm: "0.82rem", md: "0.875rem" },
+                lineHeight: { xs: 1.6, sm: 1.65 },
                 width: "100%",
+                minWidth: 0,
               },
             }}
           >
             <Typography
               component="span"
-              sx={{ fontWeight: 800, display: "block", mb: 0.25, color: "#7A4A00" }}
+              sx={{
+                fontWeight: 800,
+                display: "block",
+                mb: 0.5,
+                color: "#7A4A00",
+                fontSize: { xs: "0.8rem", sm: "0.875rem", md: "0.95rem" },
+                lineHeight: 1.4,
+              }}
             >
               Not legal advice
             </Typography>
-            <Typography component="span" sx={{ color: "#7A4A00" }}>
+
+            <Typography
+              component="span"
+              sx={{
+                display: "block",
+                color: "#7A4A00",
+                fontSize: { xs: "0.73rem", sm: "0.8rem", md: "0.875rem" },
+                lineHeight: { xs: 1.6, sm: 1.65, md: 1.7 },
+                overflowWrap: "anywhere",
+              }}
+            >
               This is a community space for sharing personal experience. Posts and
               replies are from members, not attorneys, and are not legal advice. For
               your situation, please consult a licensed immigration attorney or an

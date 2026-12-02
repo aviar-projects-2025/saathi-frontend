@@ -519,90 +519,89 @@ export default function Sidebar({ onItemClick, isMobile = false }) {
       </Box>
 
       {/* ---------- LOGOUT DIALOG ---------- */}
+
       <Dialog
         open={logoutDialogOpen}
         onClose={(event, reason) => {
-          if (reason === "backdropClick") {
-            return;
-          }
-
+          if (reason === "backdropClick") return;
           cancelLogout();
         }}
         fullWidth
         maxWidth="xs"
         PaperProps={{
           sx: {
-            borderRadius: {
-              xs: 3,
-              sm: 4,
-            },
-            mx: {
-              xs: 2,
-              sm: "auto",
-            },
-            width: {
-              xs: "calc(100% - 24px)",
-              sm: "100%",
-            },
-            maxWidth: {
-              xs: 320,
-              sm: 400,
-            },
+            width: "calc(100% - 32px)",
+            maxWidth: 370,
+            mx: "auto",
+            borderRadius: "18px",
             overflow: "hidden",
-            background: "linear-gradient(145deg, #ffffff, #faf5f0)",
+            bgcolor: "#FFFFFF",
+            boxShadow: "0 20px 55px rgba(0,0,0,0.14)",
           },
         }}
       >
+        {/* Top accent */}
         <Box
           sx={{
-            height: {
-              xs: 3,
-              sm: 4,
-            },
-            background: "linear-gradient(90deg, #f97316, #dc2626)",
+            height: 4,
+            background: "linear-gradient(90deg, #FF9933, #E85D26)",
           }}
         />
 
         <DialogContent
           sx={{
-            pt: {
-              xs: 1.5,
-              sm: 2.5,
-            },
+            px: 3,
+            pt: 3.5,
+            pb: 2,
             textAlign: "center",
           }}
         >
-          <Typography
+          {/* Logout icon */}
+          <Box
             sx={{
-              fontSize: {
-                xs: "0.85rem",
-                sm: "1rem",
-              },
-              fontWeight: 600,
+              width: 58,
+              height: 58,
+              mx: "auto",
+              mb: 2,
+              borderRadius: "50%",
+              bgcolor: "#FFF1E6",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            Are you sure you want to logout?
+            <LogoutIcon sx={{ fontSize: 27, color: "#E85D26" }} />
+          </Box>
+
+          <Typography
+            sx={{
+              fontSize: { xs: "19px", sm: "21px" },
+              fontWeight: 750,
+              color: "#1F2430",
+              mb: 1,
+            }}
+          >
+            Sign out?
+          </Typography>
+
+          <Typography
+            sx={{
+              fontSize: "13px",
+              color: "#737B89",
+              lineHeight: 1.7,
+            }}
+          >
+            Are you sure you want to sign out of your
+            Saathi account?
           </Typography>
         </DialogContent>
 
         <DialogActions
           sx={{
-            px: {
-              xs: 1.5,
-              sm: 3,
-            },
-            pb: {
-              xs: 2,
-              sm: 3.5,
-            },
-            pt: {
-              xs: 1,
-              sm: 2,
-            },
-            gap: {
-              xs: 0.75,
-              sm: 1.5,
-            },
+            px: 3,
+            pb: 3,
+            pt: 1.5,
+            gap: 1.2,
             justifyContent: "center",
           }}
         >
@@ -610,27 +609,19 @@ export default function Sidebar({ onItemClick, isMobile = false }) {
             onClick={cancelLogout}
             variant="outlined"
             sx={{
-              borderRadius: 2,
+              flex: 1,
+              maxWidth: 140,
+              minHeight: 40,
+              borderRadius: "9px",
+              borderColor: "#E5E7EB",
+              color: "#475569",
+              bgcolor: "#FFFFFF",
               textTransform: "none",
-              fontWeight: 600,
-              flex: {
-                xs: 1,
-                sm: "0 0 auto",
-              },
-              minWidth: {
-                xs: "auto",
-                sm: 110,
-              },
-              height: {
-                xs: 32,
-                sm: 46,
-              },
-              borderColor: "#6b7280",
-              color: "#ffffff",
-              bgcolor: "#6b7280",
+              fontSize: "13px",
+              fontWeight: 650,
               "&:hover": {
-                borderColor: "#6b7280",
-                bgcolor: "#6b7280",
+                bgcolor: "#F8FAFC",
+                borderColor: "#CBD5E1",
               },
             }}
           >
@@ -640,33 +631,28 @@ export default function Sidebar({ onItemClick, isMobile = false }) {
           <Button
             onClick={confirmLogout}
             variant="contained"
-            startIcon={<LogoutIcon />}
+            startIcon={<LogoutIcon sx={{ fontSize: 16 }} />}
             sx={{
-              borderRadius: 2,
+              flex: 1,
+              maxWidth: 140,
+              minHeight: 40,
+              borderRadius: "9px",
+              background: "linear-gradient(135deg, #F47721, #E85D26)",
+              color: "#FFFFFF",
               textTransform: "none",
+              fontSize: "13px",
               fontWeight: 700,
-              flex: {
-                xs: 1,
-                sm: "0 0 auto",
-              },
-              minWidth: {
-                xs: "auto",
-                sm: 110,
-              },
-              height: {
-                xs: 32,
-                sm: 46,
-              },
-              bgcolor: "#E85D26",
+              boxShadow: "0 3px 10px rgba(232,93,38,0.20)",
               "&:hover": {
-                bgcolor: "#D65A00",
+                background: "linear-gradient(135deg, #E85D26, #D65A00)",
               },
             }}
           >
-            Logout
+            Sign Out
           </Button>
         </DialogActions>
       </Dialog>
+
     </Paper>
   );
 }
