@@ -1,4 +1,3 @@
-
 import React, { useRef, useState, useEffect } from "react";
 import {
     Box,
@@ -21,6 +20,10 @@ const MAX_OTP_ATTEMPTS = 3;
 
 const getOtpLockKey = (mobileNumber) => {
     return `otp-lock-${mobileNumber}`;
+};
+
+const getOtpAttemptsKey = (mobileNumber) => {
+    return `otp-attempts-${mobileNumber}`;
 };
 
 const Login = () => {
@@ -116,7 +119,7 @@ const Login = () => {
     }, [loading, isAuthenticated, user, navigate]);
 
     // =====================================================
-    // RESTORE LOCK AFTER REFRESH / NUMBER ENTRY
+    // RESTORE LOCK + ATTEMPTS AFTER REFRESH / NUMBER ENTRY
     // =====================================================
 
     useEffect(() => {
@@ -126,9 +129,11 @@ const Login = () => {
 
         const phone = `${countryCode}${cleanedMobile}`;
         const lockKey = getOtpLockKey(phone);
+        const attemptsKey = getOtpAttemptsKey(phone);
 
         const savedLock = localStorage.getItem(lockKey);
 
+        // 1) Active lock → show lock screen
         if (savedLock) {
             const remaining =
                 new Date(savedLock).getTime() - Date.now();
@@ -149,14 +154,26 @@ const Login = () => {
                 return;
             }
 
-            // Remove expired lock
+            // Remove expired lock + attempts
             localStorage.removeItem(lockKey);
+            localStorage.removeItem(attemptsKey);
         }
 
-        // No active lock for this number
+        // 2) No lock → restore remaining attempts from storage
+        const savedAttempts = Number(
+            localStorage.getItem(attemptsKey)
+        );
+
+        const restoredAttempts =
+            Number.isFinite(savedAttempts) &&
+            savedAttempts > 0 &&
+            savedAttempts <= MAX_OTP_ATTEMPTS
+                ? savedAttempts
+                : MAX_OTP_ATTEMPTS;
+
         setLockedPhone(null);
         setLockedUntil(null);
-        setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+        setAttemptsRemaining(restoredAttempts);
         setServerError("");
     }, [mobile, countryCode]);
 
@@ -186,6 +203,9 @@ const Login = () => {
             if (remaining === 0) {
                 localStorage.removeItem(
                     getOtpLockKey(lockedPhone)
+                );
+                localStorage.removeItem(
+                    getOtpAttemptsKey(lockedPhone)
                 );
 
                 setLockedUntil(null);
@@ -242,7 +262,8 @@ const Login = () => {
 
         const phone = `${countryCode}${cleaned}`;
 
-          console.log(phone,'phone')
+        console.log(phone, 'phone');
+
         // Check saved lock before sending OTP
         const lockKey = getOtpLockKey(phone);
         const savedLock = localStorage.getItem(lockKey);
@@ -267,6 +288,7 @@ const Login = () => {
             }
 
             localStorage.removeItem(lockKey);
+            localStorage.removeItem(getOtpAttemptsKey(phone));
         }
 
         try {
@@ -311,6 +333,12 @@ const Login = () => {
             setOtpSent(true);
 
             setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+
+            // Persist fresh attempt count for this number
+            localStorage.setItem(
+                getOtpAttemptsKey(phone),
+                String(MAX_OTP_ATTEMPTS)
+            );
 
             toast.success("OTP sent successfully");
 
@@ -440,9 +468,12 @@ const Login = () => {
                 otp: otpValue,
             });
 
-            // Successful login: clear saved lock
+            // Successful login: clear saved lock + attempts
             localStorage.removeItem(
                 getOtpLockKey(phone)
+            );
+            localStorage.removeItem(
+                getOtpAttemptsKey(phone)
             );
 
             setLockedUntil(null);
@@ -498,6 +529,14 @@ const Login = () => {
                     setAttemptsRemaining(
                         errorData.attemptsRemaining
                     );
+
+                    // Persist so refresh keeps the correct count
+                    localStorage.setItem(
+                        getOtpAttemptsKey(
+                            `${countryCode}${cleanedMobile}`
+                        ),
+                        String(errorData.attemptsRemaining)
+                    );
                 }
 
                 setServerError(
@@ -523,9 +562,15 @@ const Login = () => {
     // =====================================================
 
     const handleChangeNumber = () => {
+        const phone = `${countryCode}${cleanedMobile}`;
+
+        localStorage.removeItem(getOtpAttemptsKey(phone));
+
         setOtpSent(false);
 
         setOtp(["", "", "", "", "", ""]);
+
+        setAttemptsRemaining(MAX_OTP_ATTEMPTS);
 
         setServerError("");
     };

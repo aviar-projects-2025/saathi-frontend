@@ -269,10 +269,9 @@ const RequestRide = () => {
             "Saathi User";
         const initials = `${creator.firstName?.[0] || ""}${creator.lastName?.[0] || ""}`.toUpperCase();
 
-        const routeFrom = isFlight ? ride.fromAirport || ride.from : ride.from;
-        const routeTo = isFlight
-            ? ride.toAirport || ride.destination
-            : ride.destination;
+        console.log(ride,'ride')
+        const routeFrom = isFlight ? ride.fromAirport || ride.fromPublic : ride.fromPublic;
+        const routeTo = isFlight ? ride.toAirport || ride.destinationPublic : ride.destinationPublic;
 
         const dateObj = ride.startTime ? new Date(ride.startTime) : null;
         const dateStr = dateObj

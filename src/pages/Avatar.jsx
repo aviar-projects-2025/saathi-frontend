@@ -875,6 +875,7 @@ const ProfileModal = ({
                         Message Button
                     ───────────────────────── */}
 
+                    {console.log(p,'p')}
                     {!isOwnProfile && profileId && (
                         <Button
                             variant="contained"
