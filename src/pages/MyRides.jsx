@@ -44,25 +44,57 @@ const KIND = {
 
 const isMatched = (ride) => ride?.kind === "request" && Boolean(ride?.helpProposalId);
 
-const roleOf = (ride, userId) => {
+const getRefId = (v) => v?._id || v?.id || v;
+const idOf = (r) => String(r?._id || r?.id || "");
+
+/**
+ * roleOf
+ * Returns "offer" if I am the driver/owner, "request" if I am the passenger/requester.
+ *
+ * myRequests: the merged list of bookride docs (received + sent) for the current user.
+ * Only consulted for offer rides, to detect "I requested a seat on someone else's ride".
+ */
+const roleOf = (ride, userId, myRequests = []) => {
   const me = String(userId || "");
+  if (!ride) return "offer";
+
   const driverIsMe = String(getRefId(ride?.actualDriver) || "") === me;
   const ownerIsMe = String(getRefId(ride?.createdBy) || "") === me;
-  if (isMatched(ride) && driverIsMe && !ownerIsMe) return "offer";
-  return ride?.kind === "request" ? "request" : "offer";
+
+  // Request rides: I am the requester (owner) unless I am also the confirmed driver.
+  if (ride?.kind === "request") {
+    if (isMatched(ride) && driverIsMe && !ownerIsMe) return "offer";
+    return "request";
+  }
+
+  // Offer rides: I am the driver if I created it OR I am the actual driver.
+  if (ownerIsMe || driverIsMe) return "offer";
+
+  // Offer ride I did not create: check if I have a request on it.
+  if (Array.isArray(myRequests) && myRequests.length > 0) {
+    const hasMyRequest = myRequests.some((req) => {
+      const reqRideId = String(getRefId(req?.rideId) || "");
+      if (reqRideId !== String(idOf(ride))) return false;
+      const reqBy = String(getRefId(req?.requestedBy) || "");
+      // If backend does not populate requestedBy, fall back to __direction === "sent"
+      if (reqBy) return reqBy === me;
+      return req?.__direction === "sent";
+    });
+    if (hasMyRequest) return "request";
+  }
+
+  // Default: treat as driver view (safer than showing approve/reject to a stranger,
+  // but the card footer will still degrade gracefully).
+  return "offer";
 };
 
 const personName = (p) => [p?.firstName, p?.lastName].filter(Boolean).join(" ") || "a community member";
 
-// A request is "pending" if it still has unhandled seats.
-// Falls back to status for requests without seat fields.
 const isPendingRequest = (r) => {
   if (r?.pendingReqSeats != null) return Number(r.pendingReqSeats) > 0;
   return String(r?.status || "").toUpperCase() === "PENDING";
 };
 
-// Totals of approved / rejected / pending across all requests on a ride.
-// Uses seat counts when the backend sends them, otherwise counts one per request by status.
 const requestStats = (reqs = []) =>
   reqs.reduce(
     (acc, r) => {
@@ -82,16 +114,30 @@ const requestStats = (reqs = []) =>
     { approved: 0, rejected: 0, pending: 0 }
   );
 
-const statusLabelOf = (ride, { pendingCount = 0, requestCount = 0 } = {}) => {
+const statusLabelOf = (ride, { pendingCount = 0, requestCount = 0, myRequest = null, role = "offer" } = {}) => {
   if (ride?.travelStatus === "Cancelled") return "Cancelled";
   if (ride?.travelStatus === "Completed") return "Completed";
   if (ride?.travelStatus === "Expired") return "Expired";
   if (ride?.travelStatus === "Started") return "Ongoing";
-  if (ride?.kind === "request") {
-    if (isMatched(ride)) return "Driver confirmed";
-    return ride?.status === "CLOSED" ? "Request closed" : "Waiting for a driver";
+
+  if (role === "request") {
+    if (ride?.kind === "request") {
+      if (isMatched(ride)) return "Driver confirmed";
+      return ride?.status === "CLOSED" ? "Request closed" : "Waiting for a driver";
+    }
+    // passenger on someone else's offer ride → my own request status
+    if (myRequest) {
+      const s = String(myRequest.status || "").toUpperCase();
+      if (s === "ACCEPTED" || s === "APPROVED") return "Your request approved";
+      if (s === "REJECTED" || s === "AUTO_REJECTED") return "Your request rejected";
+      if (s === "CANCELLED") return "Your request cancelled";
+      if (Number(myRequest.pendingReqSeats || 0) > 0) return "Request pending";
+      return "Request pending";
+    }
+    return "Request sent";
   }
-  // offered ride
+
+  // driver / offer view
   if (ride?.status === "FULL") return "Filled";
   if (pendingCount > 0) return `${pendingCount} pending request${pendingCount > 1 ? "s" : ""}`;
   if (requestCount > 0) return "All requests handled";
@@ -103,8 +149,6 @@ const travelIcons = {
   Flight: FlightIcon, Ship: DirectionsBoatIcon, Train: TrainIcon,
 };
 
-const getRefId = (v) => v?._id || v?.id || v;
-const idOf = (r) => String(r?._id || r?.id || "");
 const formFrom = (ride) => ride?.from || "—";
 const formTo = (ride) => ride?.destination || ride?.to || "—";
 const fmtDate = (d) => {
@@ -125,8 +169,8 @@ function EmptyState({ message1, message2 }) {
   );
 }
 
-function KindFilter({ value, onChange, rides, userId }) {
-  const n = (k) => rides.filter((r) => k === "all" || roleOf(r, userId) === k).length;
+function KindFilter({ value, onChange, rides, userId, myRequests }) {
+  const n = (k) => rides.filter((r) => k === "all" || roleOf(r, userId, myRequests) === k).length;
 
   return (
     <ToggleButtonGroup
@@ -216,10 +260,10 @@ function DeleteConfirmDialog({ ride, onConfirm, onClose }) {
 
 function RideCard({
   ride, user, isCurrentRide, showEdit, showDelete, onEdit, onDelete,
-  rideRequests, pendingCount, offersCount, stats,
+  rideRequests, myRequest, pendingCount, offersCount, stats,
   notificationRide, setNotificationRide,
   onApprove, onReject, onRequestUpdated, approveLoading, rejectLoading,
-  onTravelAction, actionLoading,
+  onTravelAction, actionLoading, myRequests,
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const navigate = useNavigate();
@@ -227,7 +271,7 @@ function RideCard({
 
   const currentUserId = user?.id || user?._id;
   const matched = isMatched(ride);
-  const role = roleOf(ride, currentUserId);
+  const role = roleOf(ride, currentUserId, myRequests);
   const isOffer = role === "offer";
   const k = KIND[matched ? (isOffer ? "driving" : "matched") : isOffer ? "offer" : "request"];
   const Mode = travelIcons[ride?.modeOfTravel] || DirectionsCarIcon;
@@ -253,15 +297,38 @@ function RideCard({
   let footerText;
 
   if (isCompleted || isCancelled) {
-    footerText = isCompleted
-      ? "This ride is complete"
-      : "This ride was cancelled";
-  } else if (matched) {
-    footerText = isOffer ? <>Passenger: {strong(personName(ride.createdBy))}</> : <>Driver: {strong(personName(ride.actualDriver))}</>;
-  } else if (isOffer) {
-    footerText = pendingCount > 0 ? <>{strong(`${pendingCount} new request${pendingCount > 1 ? "s" : ""}`)} waiting for you</> : rideRequests.length > 0 ? "All requests handled" : "No requests yet";
+    footerText = isCompleted ? "This ride is complete" : "This ride was cancelled";
+  } else if (!isOffer) {
+    // Passenger / requester view
+    if (matched) {
+      // matched request → I'm the requester, show driver
+      footerText = <>Driver: {strong(personName(ride.actualDriver))}</>;
+    } else if (ride?.kind === "request") {
+      // my own request, no driver yet
+      footerText = offersCount > 0
+        ? <>{strong(`${offersCount} offer${offersCount > 1 ? "s" : ""}`)} to help you</>
+        : "No offers yet · we’ll notify you";
+    } else if (myRequest) {
+      // offer ride I requested a seat on
+      const s = String(myRequest.status || "").toUpperCase();
+      const statusText =
+        s === "ACCEPTED" || s === "APPROVED" ? "approved"
+          : s === "REJECTED" || s === "AUTO_REJECTED" ? "rejected"
+            : s === "CANCELLED" ? "cancelled"
+              : "pending";
+      footerText = <>Driver: {strong(personName(ride.createdBy))} · request {strong(statusText)}</>;
+    } else {
+      footerText = "Request sent";
+    }
   } else {
-    footerText = offersCount > 0 ? <>{strong(`${offersCount} offer${offersCount > 1 ? "s" : ""}`)} to help you</> : "No offers yet · we’ll notify you";
+    // Driver / offer view
+    if (matched) {
+      footerText = <>Passenger: {strong(personName(ride.createdBy))}</>;
+    } else {
+      footerText = pendingCount > 0
+        ? <>{strong(`${pendingCount} new request${pendingCount > 1 ? "s" : ""}`)} waiting for you</>
+        : rideRequests.length > 0 ? "All requests handled" : "No requests yet";
+    }
   }
 
   return (
@@ -284,7 +351,7 @@ function RideCard({
                     : "text.secondary",
             }}
           >
-            {statusLabelOf(ride, { pendingCount, requestCount: rideRequests.length })}
+            {statusLabelOf(ride, { pendingCount, requestCount: rideRequests.length, myRequest, role })}
           </Typography>
         </Box>
 
@@ -332,11 +399,13 @@ function RideCard({
       {detailsOpen && (
         <RideDetailsModal
           isCurrentRide={isCurrentRide}
-          isOffer = {isOffer}
+          isOffer={isOffer}
+          isRequestRide={ride?.kind === "request"}
           ride={ride} user={user} showEdit={showEdit} showDelete={showDelete}
           onEdit={onEdit} onDelete={onDelete} onClose={() => setDetailsOpen(false)}
           requests={rideRequests} onApprove={onApprove} onReject={onReject}
           onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
+          viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
         />
       )}
     </>
@@ -353,7 +422,6 @@ const MyRides = () => {
   const ITEMS_PER_PAGE = 10;
   const toasts = ToastConfig();
 
-  // Profile and Chat Modals
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
 
@@ -464,11 +532,40 @@ const MyRides = () => {
     await fetchCategory(category, { reset: true });
   };
 
+  /**
+   * Fetch BOTH directions of bookride requests:
+   *   - received: requests other users sent to MY rides
+   *   - sent:     requests I sent to OTHER rides
+   * Merge + tag with __direction so roleOf can detect "I'm a passenger on this offer ride".
+   * If the backend does not support ?type=sent, the .catch() returns [] so the app still works.
+   */
   const fetchAllRequests = async () => {
     if (!currentUserId) return;
     try {
-      const res = await axios.get(`${Api}/bookride/${currentUserId}?type=received`, authConfig());
-      setAllRequests(res?.data?.data || []);
+      const [receivedRes, sentRes] = await Promise.all([
+        axios.get(`${Api}/bookride/${currentUserId}?type=received`, authConfig()),
+        axios.get(`${Api}/bookride/${currentUserId}?type=sent`, authConfig()).catch((err) => {
+          console.warn("[MY_RIDES][REQUESTS] type=sent not supported or failed; falling back to []", err?.response?.status);
+          return { data: { data: [] } };
+        }),
+      ]);
+
+      const receivedList = Array.isArray(receivedRes?.data?.data) ? receivedRes.data.data : [];
+      const sentList = Array.isArray(sentRes?.data?.data) ? sentRes.data.data : [];
+      const merged = [
+        ...receivedList.map((r) => ({ ...r, __direction: "received" })),
+        ...sentList.map((r) => ({ ...r, __direction: "sent" })),
+      ];
+
+      const seen = new Set();
+      const unique = merged.filter((r) => {
+        const id = String(r?._id || "");
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+
+      setAllRequests(unique);
     } catch (error) {
       console.error("[MY_RIDES][REQUESTS] Failed", error);
     }
@@ -503,7 +600,6 @@ const MyRides = () => {
         { status: "ACCEPTED" },
         authConfig()
       );
-      // Optimistic update: move pending seats to approved so the card updates immediately
       setAllRequests((prev) =>
         prev.map((r) =>
           r._id === requestId
@@ -659,7 +755,6 @@ const MyRides = () => {
     refreshAllCategories();
   }, [refreshRide]);
 
-  // ★ Notification-driven refresh (refetch on ANY new notification)
   const lastNotificationCount = useRef(0);
   useEffect(() => {
     if (!notifications?.length) {
@@ -746,38 +841,68 @@ const MyRides = () => {
     if (!data[category].loaded) await fetchCategory(category, { reset: true });
   };
 
-  const visibleRides = activeData.rides.filter((r) => kind === "all" || roleOf(r, currentUserId) === kind);
+  const visibleRides = activeData.rides.filter(
+    (r) => kind === "all" || roleOf(r, currentUserId, allRequests) === kind
+  );
 
   const renderList = (list) =>
     list.map((ride) => {
       const completed = ride?.travelStatus === "Completed";
       const cancelled = ride?.travelStatus === "Cancelled";
-      const rideRequests = allRequests.filter((req) => req.rideId?._id?.toString() === ride._id?.toString());
 
-      // Pending = request still has unhandled seats (falls back to status)
-      const pendingCount = rideRequests.filter(isPendingRequest).length;
-      const stats = requestStats(rideRequests);
+      // Requests TO my rides (only those I received — used for manifest & approve/reject)
+      const receivedForThisRide = allRequests.filter(
+        (req) =>
+          req?.__direction === "received" &&
+          String(getRefId(req?.rideId) || "") === String(idOf(ride))
+      );
 
-      // Check if any request is already accepted/approved
-      const hasApprovedRequests = rideRequests.some((r) =>
+      // Any request OF MINE on this ride (either a request ride I created, or an offer ride I requested a seat on)
+      const myRequest =
+        allRequests.find(
+          (req) =>
+            String(getRefId(req?.rideId) || "") === String(idOf(ride)) &&
+            (req?.__direction === "sent" ||
+              String(getRefId(req?.requestedBy) || "") === String(currentUserId || ""))
+        ) || null;
+
+      // The manifest should be "requests to this ride" when I'm the driver/owner,
+      // and just my own request when I'm a passenger.
+      const role = roleOf(ride, currentUserId, allRequests);
+      const rideRequests = role === "offer" ? receivedForThisRide : myRequest ? [myRequest] : [];
+
+      const pendingCount = receivedForThisRide.filter(isPendingRequest).length;
+      const stats = requestStats(receivedForThisRide);
+
+      const hasApprovedRequests = receivedForThisRide.some((r) =>
         ["ACCEPTED", "APPROVED", "AUTO_REJECTED"].includes(r.status?.toUpperCase())
       );
 
-      const offersCount = pendingProposals.filter((p) => String(getRefId(p?.requestRideId) || "") === String(ride._id)).length;
+      const offersCount = pendingProposals.filter(
+        (p) => String(getRefId(p?.requestRideId) || "") === String(ride._id)
+      ).length;
+
       const matched = isMatched(ride);
       const owner = String(getRefId(ride.createdBy) || "") === String(currentUserId || "");
 
-      // Prevent editing if completed, cancelled, matched, or someone has been approved
-      const canEdit = active.edit && !completed && !cancelled && ride?.travelStatus !== "Expired" && !matched && !hasApprovedRequests;
+      // Only the driver/owner can edit or cancel their own posted ride.
+      const canEdit =
+        active.edit && role === "offer" && !completed && !cancelled &&
+        ride?.travelStatus !== "Expired" && !matched && !hasApprovedRequests;
 
       return (
         <RideCard
           key={idOf(ride)} ride={ride} user={currentUser}
           isCurrentRide={active.current}
           showEdit={canEdit}
-          showDelete={active.del && !completed && !cancelled && (!matched || owner)}
+          showDelete={active.del && role === "offer" && !completed && !cancelled && (!matched || owner)}
           onEdit={setEditRide} onDelete={setDeleteRide}
-          rideRequests={rideRequests} pendingCount={pendingCount} offersCount={offersCount} stats={stats}
+          rideRequests={rideRequests}
+          myRequest={myRequest}
+          myRequests={allRequests}
+          pendingCount={pendingCount}
+          offersCount={offersCount}
+          stats={stats}
           notificationRide={notificationRide} setNotificationRide={setNotificationRide}
           onApprove={handleApprove} onReject={handleReject} onRequestUpdated={handleRequestUpdated}
           approveLoading={approveLoading} rejectLoading={rejectLoading}
@@ -841,11 +966,9 @@ const MyRides = () => {
 
                       <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
                         <Chip size="small" variant="outlined" label={mode} />
-                        {/* Show passenger count explicitly */}
                         <Chip size="small" variant="outlined" label={`${reqRide.passengers || 1} passenger(s)`} />
                       </Stack>
 
-                      {/* ★ Money breakdown */}
                       {offer.costPerSeat != null && (
                         <Box sx={{ mt: 1.5, p: 1.5, bgcolor: "#F4F0EA", borderRadius: 1.5 }}>
                           <Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "#2A2A2A" }}>
@@ -881,7 +1004,7 @@ const MyRides = () => {
         </Tabs>
       </Box>
 
-      <KindFilter value={kind} onChange={setKind} rides={activeData.rides} userId={currentUserId} />
+      <KindFilter value={kind} onChange={setKind} rides={activeData.rides} userId={currentUserId} myRequests={allRequests} />
 
       <Box>
         {(initialLoading && active.key === "current" && !activeData.loaded) || (activeData.loading && !activeData.loaded) ? (
@@ -915,34 +1038,11 @@ const MyRides = () => {
           <Typography sx={{ fontSize: "0.9rem" }}>Time: {confirmRide?.startTime ? moment(confirmRide.startTime).format("DD MMM YYYY, hh:mm A") : "—"}</Typography>
         </DialogContent>
 
-        {/* ACTION BUTTONS */}
-        <DialogActions
-          sx={{
-            px: 2.5,
-            pb: 2,
-            pt: 0,
-            gap: 1,
-            flexWrap: "nowrap",
-          }}
-        >
+        <DialogActions sx={{ px: 2.5, pb: 2, pt: 0, gap: 1, flexWrap: "nowrap" }}>
           <Button
             variant="outlined"
             onClick={() => setConfirmRide(null)}
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 38,
-              borderRadius: "8px",
-              borderColor: "#D6D6D6",
-              color: "#666",
-              fontSize: "0.82rem",
-              fontWeight: 600,
-              textTransform: "none",
-              "&:hover": {
-                borderColor: "#999",
-                bgcolor: "#F5F5F5",
-              },
-            }}
+            sx={{ flex: 1, minWidth: 0, minHeight: 38, borderRadius: "8px", borderColor: "#D6D6D6", color: "#666", fontSize: "0.82rem", fontWeight: 600, textTransform: "none", "&:hover": { borderColor: "#999", bgcolor: "#F5F5F5" } }}
           >
             Not yet
           </Button>
@@ -951,33 +1051,13 @@ const MyRides = () => {
             variant="contained"
             disabled={actionLoading === idOf(confirmRide)}
             onClick={() => handleTravelAction(confirmRide)}
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 38,
-              borderRadius: "8px",
-              bgcolor: "#F89B04",
-              color: "#FFF",
-              fontSize: "0.82rem",
-              fontWeight: 700,
-              textTransform: "none",
-              boxShadow: "none",
-              "&:hover": {
-                bgcolor: "#DB8700",
-                boxShadow: "none",
-              },
-              "&.Mui-disabled": {
-                bgcolor: "#F5C978",
-                color: "#FFF",
-              },
-            }}
+            sx={{ flex: 1, minWidth: 0, minHeight: 38, borderRadius: "8px", bgcolor: "#F89B04", color: "#FFF", fontSize: "0.82rem", fontWeight: 700, textTransform: "none", boxShadow: "none", "&:hover": { bgcolor: "#DB8700", boxShadow: "none" }, "&.Mui-disabled": { bgcolor: "#F5C978", color: "#FFF" } }}
           >
             {actionLoading === idOf(confirmRide) ? "Starting…" : "Start now"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* ★ UPDATED: Profile Modal wires directly to Chat Modal */}
       <ProfileModal
         open={profileModalOpen}
         selectedProfile={selectedProfile}

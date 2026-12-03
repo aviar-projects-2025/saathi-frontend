@@ -133,7 +133,6 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [anchorEl, setAnchorEl] = useState(null);
   const firstName = request.requestedBy?.firstName || request?.data?.requestBy?.requestedBy?.firstName || "U";
   const lastName = request.requestedBy?.lastName || "";
-  console.log(request.requestedBy,'request')
   const profilePic = request.requestedBy?.profileImageUrl;
   const rejectedReq = Number(request?.rejectedSeats ?? 0);
   const pendingReq = Number(request?.pendingReqSeats ?? 0);
@@ -296,7 +295,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
           <Box sx={{ px: { xs: 1.4, sm: 1.8 }, pb: 1.4, pt: 0, borderTop: `1px dashed ${TOKENS.line}` }}>
             <Stack spacing={0.6} sx={{ mt: 1.2 }}>
               <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", color: TOKENS.ink }}><strong>Message:</strong> {request.message || "No message"}</Typography>
-              <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", color: TOKENS.ink }}><strong>Phone:</strong> {request.phone || "Not provided"}</Typography>
+              {request?.status === 'ACCEPTED' && <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", color: TOKENS.ink }}><strong>Phone:</strong> {request.phone || "Not provided"}</Typography>}
               {request?.members?.length > 0 && (
                 <>
                   <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", fontWeight: 700 }}>Members:</Typography>

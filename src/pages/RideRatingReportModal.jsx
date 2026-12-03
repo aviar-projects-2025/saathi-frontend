@@ -184,6 +184,8 @@ export default function RideRatingReportModal({
         "Other",
     ];
 
+    console.log(targetUser,'targetUser')
+
     return (
         <Dialog
             open={open}
@@ -201,7 +203,7 @@ export default function RideRatingReportModal({
 
                     <DialogContent sx={{ pb: 1 }}>
                         <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-                            <ProtectedAvatar sx={{ bgcolor: "#E3F2FD", color: "#1565C0", fontWeight: 700 }}>{userInitials}</ProtectedAvatar>
+                            <ProtectedAvatar src={targetUser?.profileImageUrl} sx={{ bgcolor: "#E3F2FD", color: "#1565C0", fontWeight: 700 }}>{userInitials}</ProtectedAvatar>
                             <Box>
                                 <Typography fontWeight={700} fontSize="0.95rem">{userName}</Typography>
                                 <Typography variant="body2" color="text.secondary" fontSize="0.8rem">

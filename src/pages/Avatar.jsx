@@ -215,8 +215,10 @@ const ProfileModal = ({
         "Location not added";
 
     const ratingValue = Number(
-        p?.averageRating || p?.rating || 0
+        p?.ratingAvg || p?.rating || 0
     );
+
+    console.log(p,'user')
 
     const rideCount = Number(
         p?.completedRideCount || 0
