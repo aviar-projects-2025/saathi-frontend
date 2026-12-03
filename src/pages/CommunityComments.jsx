@@ -570,6 +570,10 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                       <Stack direction="row" spacing={{ xs: 0.5, sm: 0.75 }}>
                         <ProtectedAvatar
                           src={replyItem?.userId?.profileImageUrl}
+                          onClick={() => {
+                            setSelectedProfile(replyItem.userId);
+                            setProfileModalOpen(true);
+                          }}
                           sx={{
                             width: { xs: 20, sm: 22, md: 24 },
                             height: { xs: 20, sm: 22, md: 24 },

@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Api from "../../Api";
+import ToastConfig from "../../components/ToastConfig";
+
 
 import {
   Avatar,
@@ -266,6 +268,8 @@ export default function TripMatches() {
   const [error, setError] = useState("");
   const [acceptingId, setAcceptingId] = useState(null);
 
+  const toasts = ToastConfig();
+
   useEffect(() => {
     const fetchMatches = async () => {
       const token = localStorage.getItem("token");
@@ -319,7 +323,7 @@ export default function TripMatches() {
     const token = localStorage.getItem("token");
 
     if (!token) {
-      toast.error("Your session has expired. Please sign in again.");
+      toast.error("Your session has expired. Please sign in again.", toasts);
       navigate("/login");
       return;
     }
@@ -337,7 +341,7 @@ export default function TripMatches() {
         }
       );
 
-      toast.success("Companion accepted successfully!");
+      toast.success("Companion accepted successfully!", toasts);
 
       navigate(`/trip-accepted/${id}`);
     } catch (err) {
@@ -345,7 +349,7 @@ export default function TripMatches() {
 
       toast.error(
         err.response?.data?.message ||
-        "Failed to accept. Please try again."
+        "Failed to accept. Please try again.", toasts
       );
     } finally {
       setAcceptingId(null);
@@ -463,8 +467,8 @@ export default function TripMatches() {
                           best={g.best}
                           action={g.action}
                           onAccept={handleAccept}
-                          onNotNow={(match) => toast.info("Dismissed " + match.name)}
-                          onAskHelp={(match) => toast.info("Request sent to " + match.name)}
+                          onNotNow={(match) => toast.info("Dismissed " + match.name, toasts)}
+                          onAskHelp={(match) => toast.info("Request sent to " + match.name, toasts)}
                           isAccepting={acceptingId === m.id}
                         />
                       ))}

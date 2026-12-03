@@ -12,6 +12,7 @@ import { toast } from "react-toastify";
 import Api from "../Api";
 import socket, { connectSocket } from "../socket";
 import notificationSound from "../sounds/notifysound.wav";
+import ToastConfig from "../components/ToastConfig";
 
 const NotificationContext = createContext(null);
 
@@ -87,6 +88,8 @@ export function NotificationProvider({ children }) {
 
   const handledRealtimeIds = useRef(new Set());
   const audioRef = useRef(null);
+
+  const toasts = ToastConfig();
 
   /* ─── Sound ─── */
   useEffect(() => {
@@ -179,7 +182,7 @@ export function NotificationProvider({ children }) {
         playNotificationSound();
         const message = incoming.message || incoming.title;
         if (message) {
-          toast.info(message, { toastId: id || undefined, autoClose: 4500 });
+          toast.info(message, { toastId: id || undefined, autoClose: 4500 } , toasts);
         }
       }
     },

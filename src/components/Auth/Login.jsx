@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import ToastConfig from "../ToastConfig";
 
 import ROLES from "../../context/Role";
 import SaathiLogo from "../../assets/saathilogo.png";
@@ -166,8 +167,8 @@ const Login = () => {
 
         const restoredAttempts =
             Number.isFinite(savedAttempts) &&
-            savedAttempts > 0 &&
-            savedAttempts <= MAX_OTP_ATTEMPTS
+                savedAttempts > 0 &&
+                savedAttempts <= MAX_OTP_ATTEMPTS
                 ? savedAttempts
                 : MAX_OTP_ATTEMPTS;
 
@@ -220,7 +221,7 @@ const Login = () => {
                     "Your verification lock has expired. You can request an OTP again."
                 );
 
-                toast.info("You can try logging in again.");
+                toast.info("You can try logging in again.", toasts);
             }
         };
 
@@ -340,7 +341,7 @@ const Login = () => {
                 String(MAX_OTP_ATTEMPTS)
             );
 
-            toast.success("OTP sent successfully");
+            toast.success("OTP sent successfully", toasts);
 
             setTimeout(() => {
                 otpRefs.current[0]?.focus();
@@ -352,7 +353,7 @@ const Login = () => {
             );
 
             toast.error(
-                error.message || "Unable to send OTP"
+                error.message || "Unable to send OTP", toasts
             );
         } finally {
             setIsSendingOtp(false);
@@ -481,10 +482,10 @@ const Login = () => {
             setAttemptsRemaining(MAX_OTP_ATTEMPTS);
 
             if (data?.user?.refApprove === "Approved") {
-                toast.success("Login successful");
+                toast.success("Login successful", toasts);
             } else {
                 toast.info(
-                    "Your account is waiting for admin approval"
+                    "Your account is waiting for admin approval", toasts
                 );
             }
 
@@ -549,7 +550,7 @@ const Login = () => {
             toast.error(
                 errorData.message ||
                 error.message ||
-                "OTP verification failed"
+                "OTP verification failed", toasts
             );
 
         } finally {
@@ -578,6 +579,8 @@ const Login = () => {
     // =====================================================
     // UI
     // =====================================================
+
+    const toasts = ToastConfig();
 
     return (
         <Box

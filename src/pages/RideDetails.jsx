@@ -55,6 +55,8 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import ProfileModal from "./Avatar";
 
+import ToastConfig from "../components/ToastConfig";
+
 const TOKENS = {
   paper: "#ffffff", paperDim: "#fdfcfb", ink: "#1C2B33", inkSoft: "#5B6B72",
   accent: "#C9622A", accentSoft: "#F3E1D2", amber: "#D69A2D", amberSoft: "#FBEFD7",
@@ -133,7 +135,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [anchorEl, setAnchorEl] = useState(null);
   const firstName = request.requestedBy?.firstName || request?.data?.requestBy?.requestedBy?.firstName || "U";
   const lastName = request.requestedBy?.lastName || "";
-  console.log(request.requestedBy,'request')
+  console.log(request.requestedBy, 'request')
   const profilePic = request.requestedBy?.profileImageUrl;
   const rejectedReq = Number(request?.rejectedSeats ?? 0);
   const pendingReq = Number(request?.pendingReqSeats ?? 0);
@@ -151,6 +153,8 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [rejectApprovedLoading, setRejectApprovedLoading] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
+
+  const toasts = ToastConfig();
 
   useEffect(() => {
     if (!approvalRejectionLoading) { hasStartedBusyRef.current = false; return; }
@@ -182,10 +186,10 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
       const res = await axios.patch(`${Api}/bookride/${selectedRequest._id}/status?type=Reject&scope=all`);
       const updatedRequest = res.data?.data?.request;
       if (updatedRequest) onRequestUpdated?.(selectedRequest._id, updatedRequest);
-      toast.success(res.data.message || "Request rejected successfully (approved + pending)");
+      toast.success(res.data.message || "Request rejected successfully (approved + pending)", toasts);
     } catch (error) {
       onRequestUpdated?.(prevSnapshot._id, prevSnapshot);
-      toast.error(error?.response?.data?.message || "Failed to reject request");
+      toast.error(error?.response?.data?.message || "Failed to reject request", toasts);
     } finally { setRejectApprovedLoading(false); }
   };
 
@@ -629,6 +633,20 @@ export default function RideDetailsModal({
             <Field icon={TranslateIcon} label="Help Offered" value={ride.helpCanOffer.join(", ")} span />
           )}
         </Box>
+
+        {/* {console.log("Request ==> ", requests)} */}
+        {/* 
+        {isOffer &&
+          requests?.map((res, index) => (
+            <Box key={res?._id || index} sx={{ width: "100%", mt: 2, mb: 2 }}>
+              <Field
+                icon={PhoneIcon}
+                label="Contact / Notes"
+                value={res?.phone || ""}
+                span
+              />
+            </Box>
+          ))} */}
 
         {/* ★ TC-1: notes are fine to show publicly (no phone numbers enforced already) */}
         {ride?.notes != null && isOffer && ride.notes !== "" && (

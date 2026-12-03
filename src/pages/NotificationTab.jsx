@@ -22,6 +22,8 @@ import { useReferral } from "../context/ReferralContext";
 import ProfileModal from "./Avatar.jsx";
 import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
 
+import ToastConfig from "../components/ToastConfig.jsx";
+
 export default function NotificationTab({
   handleCloseNotifications = () => { },
 }) {
@@ -55,6 +57,8 @@ export default function NotificationTab({
       ),
     []
   );
+
+  const toasts = ToastConfig();
 
   /*
    * Deduplicate notifications by canonical ID.
@@ -261,7 +265,8 @@ export default function NotificationTab({
         );
         toast.error(
           error?.response?.data?.message ||
-          "Unable to mark notification as read"
+          "Unable to mark notification as read",
+          toasts
         );
       } finally {
         setMarkingIds((previous) =>
@@ -311,10 +316,10 @@ export default function NotificationTab({
 
       if (failedCount) {
         toast.warning(
-          `${failedCount} notification(s) could not be marked as read`
+          `${failedCount} notification(s) could not be marked as read`, toasts
         );
       } else {
-        toast.success("All notifications marked as read");
+        toast.success("All notifications marked as read", toasts);
       }
     } catch (error) {
       console.error(
@@ -322,7 +327,7 @@ export default function NotificationTab({
         error?.response?.data || error.message
       );
 
-      toast.error("Unable to mark notifications as read");
+      toast.error("Unable to mark notifications as read", toasts);
     } finally {
       setMarkingAll(false);
     }

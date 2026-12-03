@@ -174,31 +174,207 @@ export default function CreatePostModal({
   // ★ TC-12 — resolved placeholders for the current room
   const placeholders = ROOM_PLACEHOLDERS[room] || GENERIC_PLACEHOLDER;
 
-  const sanitizeNotes = (value = "") => {
-    let text = value;
+  const BAD_WORDS = [
+    // General profanity
+    "ass", "asshole", "arse", "arsehole", "bastard",
+    "bitch", "bitches", "bloody", "bollocks", "bullshit",
+    "crap", "cunt", "damn", "dammit", "dick", "dickhead",
+    "dipshit", "douche", "douchebag", "fuck", "fucker",
+    "fuckers", "fucking", "fucked", "fuk", "fck",
+    "motherfucker", "goddamn", "hell", "jackass",
+    "piss", "pissed", "prick", "shit", "shitty",
+    "shithead", "bullshitter", "slut", "slutty",
+    "whore", "twat", "wanker", "tosser", "bugger",
+    "bollock",
 
-    // 1. Remove email addresses
-    text = text.replace(
-      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
-      ""
+    // Sexual / explicit terms
+    "porn", "porno", "pornography", "sex", "sexy",
+    "nude", "nudes", "naked", "boob", "boobs",
+    "tits", "titties", "penis", "vagina", "pussy",
+    "cock", "cum", "cumshot", "blowjob", "handjob",
+    "anal", "orgasm", "masturbate", "horny", "erotic",
+    "fetish", "dildo", "milf", "rape", "rapist",
+    "molest", "pedo", "pedophile", "incest",
+    "hooker", "prostitute", "escort",
+
+    // Private body parts
+    "breast", "breasts", "nipple", "nipples", "areola",
+    "cleavage", "butt", "butthole", "buttocks", "anus",
+    "rectum", "testicle", "testicles", "testes", "balls",
+    "ballsack", "nutsack", "scrotum", "genital",
+    "genitals", "genitalia", "groin", "crotch", "privates",
+    "vaginas", "vaginal", "vaginae", "vageen", "vajina",
+    "vjj", "pussys", "puss", "snatch", "punani", "cooter",
+    "gash", "vulva", "labia", "clitoris", "clit", "vag",
+    "vajayjay", "cooch", "coochie", "muff", "dong",
+    "schlong", "wiener", "willy", "foreskin", "boner",
+    "erection", "semen", "sperm", "bumhole", "pubes",
+    "pubic", "dicks", "cocks", "pussies", "tit",
+    "knockers", "jugs", "rack",
+
+    // Insults
+    "idiot", "moron", "imbecile", "retard", "retarded",
+    "stupid", "dumbass", "dumbo", "loser", "scumbag",
+    "scum", "trash", "pervert", "creep", "freak",
+    "lunatic", "psycho", "bimbo", "cow", "pig", "dog",
+
+    // Slurs / discriminatory language
+    "nigger", "nigga", "faggot", "fag", "dyke",
+    "tranny", "spic", "chink", "gook", "kike",
+    "wetback", "coon", "paki", "raghead", "towelhead",
+    "cracker", "honky", "beaner", "slope", "negro",
+
+    // Violence / threats
+    "kill", "kills", "killed", "killing", "killer",
+    "kill yourself", "kill you", "kill him", "kill her",
+    "kill them", "kys", "murder", "murderer", "murdered",
+    "stab", "stabbed", "stabbing", "shoot", "shot",
+    "shooting", "shooter", "shoot you", "stab you",
+    "gun", "guns", "rifle", "pistol", "knife", "knives",
+    "sword", "bomb", "bombing", "explode", "explosion",
+    "grenade", "terrorist", "terrorism", "massacre",
+    "slaughter", "behead", "strangle", "choke",
+    "hang yourself", "suicide", "die", "go die",
+    "drop dead", "rot in hell", "beat you", "beat up",
+    "punch", "assault", "attack", "abuse", "abuser",
+    "torture", "lynch", "genocide", "hostage", "kidnap",
+    "kidnapped", "kidnapper", "abduct", "hitman",
+    "bloodbath", "gore", "acid attack", "burn you",
+    "hurt you", "hurt her", "break your legs",
+    "watch your back", "get you killed",
+
+    // Common abbreviations / obfuscations
+    "wtf", "stfu", "gtfo", "lmfao", "fml", "af",
+    "sob", "pos", "mf", "mofo", "sh1t", "f4ck",
+    "fuxk", "b1tch", "a55", "a$$", "d1ck",
+    "c0ck", "p0rn",
+  ];
+
+  const FILTER_SETTINGS = {
+    profanity: true,
+    email: false,
+    phoneNumber: false,
+  };
+
+  // 1. ESCAPE REGEX SPECIAL CHARACTERS
+  // ==================================
+
+  const escapeRegex = (word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  // 2. NORMALIZE TEXT FOR OBFUSCATION
+  // =================================
+
+  const normalizeProfanityText = (value = "") => {
+    return value
+      .toLowerCase()
+      .replace(/[@]/g, "a")
+      .replace(/[!1|]/g, "i")
+      .replace(/[0]/g, "o")
+      .replace(/[3]/g, "e")
+      .replace(/[4]/g, "a")
+      .replace(/[5$]/g, "s")
+      .replace(/[7]/g, "t")
+      .replace(/[^a-z0-9\s]/g, "");
+  };
+
+
+  // 3. PROFANITY FILTER
+  // ===================
+
+  const sanitizeProfanity = (value = "") => {
+    if (!value) return "";
+
+    let sanitized = value;
+
+    const normalizedBadWords = BAD_WORDS.map(
+      (word) => normalizeProfanityText(word)
     );
 
-    // 2. Remove incomplete email addresses while typing
-    text = text.replace(
-      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]*$/i,
-      ""
-    );
+    // Match complete words and phrases
+    BAD_WORDS.forEach((word) => {
+      if (!word) return;
 
-    // 3. Remove phone numbers (10 or more digits)
-    text = text.replace(
-      /(?:\+?\d[\d\s().-]*)/g,
-      (match) => {
-        const digits = match.replace(/\D/g, "");
-        return digits.length >= 10 ? "" : match;
+      const regex = new RegExp(
+        `(?<![a-z0-9])${escapeRegex(word)}(?![a-z0-9])`,
+        "gi"
+      );
+
+      sanitized = sanitized.replace(regex, "");
+    });
+
+    // Detect obfuscated words
+    sanitized = sanitized.replace(
+      /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
+      (word) => {
+        const normalized = normalizeProfanityText(word);
+
+        return normalizedBadWords.includes(normalized)
+          ? ""
+          : word;
       }
     );
 
-    return text;
+    // Clean extra spaces
+    return sanitized
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ *\n */g, "\n")
+      .trim();
+  };
+
+  // 4. EMAIL FILTER
+  // ================
+
+  const sanitizeEmail = (value = "") => {
+    if (!value) return "";
+
+    return value.replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      ""
+    );
+  };
+
+
+  // 5. PHONE NUMBER FILTER
+  // =======================
+
+  const sanitizePhoneNumber = (value = "") => {
+    if (!value) return "";
+
+    return value.replace(
+      /(?<!\d)(?:\+?\d[\s().-]*){10,}(?!\d)/g,
+      (match) => {
+        const digits = match.replace(/\D/g, "");
+
+        return digits.length >= 10 ? "" : match;
+      }
+    );
+  };
+
+  // 6. COMBINED SANITIZATION
+  // ========================
+
+  const sanitizeNotes = (value = "") => {
+    if (!value) return "";
+
+    let sanitized = value;
+
+    // Profanity filter
+    if (FILTER_SETTINGS.profanity) {
+      sanitized = sanitizeProfanity(sanitized);
+    }
+
+    // Email filter
+    if (FILTER_SETTINGS.email) {
+      sanitized = sanitizeEmail(sanitized);
+    }
+
+    // Phone number filter
+    if (FILTER_SETTINGS.phoneNumber) {
+      sanitized = sanitizePhoneNumber(sanitized);
+    }
+
+    return sanitized;
   };
 
   return (
@@ -463,6 +639,7 @@ export default function CreatePostModal({
 
               <TextField
                 {...fieldProps}
+                fullWidth
                 multiline
                 minRows={4}
                 label="Details (optional)"
