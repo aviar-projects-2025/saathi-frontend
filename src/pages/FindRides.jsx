@@ -334,11 +334,11 @@ function WelcomeBanner({
         {/* Feature List */}
         <Box
           sx={{
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "1fr",
-              sm: "repeat(3, minmax(0, 1fr))",
-            },
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            flexWrap: { xs: "nowrap", sm: "wrap" },
+            justifyContent: { xs: "center", sm: "space-between" },
+            alignItems: { xs: "center", sm: "stretch" },
             gap: { xs: 1.25, sm: 1.5 },
             mb: { xs: 2, sm: 2.5 },
           }}
@@ -349,8 +349,10 @@ function WelcomeBanner({
               sx={{
                 display: "flex",
                 alignItems: "flex-start",
+                justifyContent: { xs: "center", sm: "flex-start" },
                 gap: 1.2,
                 minWidth: 0,
+                width: { xs: "fit-content", sm: "calc(33.333% - 12px)" },
                 p: { xs: 1, sm: 1.25 },
                 borderRadius: 2,
                 bgcolor: "rgba(255,255,255,0.45)",
@@ -394,11 +396,15 @@ function WelcomeBanner({
         </Box>
 
         {/* Action Buttons */}
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.25}
-          alignItems={{ xs: "center", sm: "center" }}
-          justifyContent={{ xs: "center", sm: "flex-start" }}
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: 1.25,
+            alignItems: "center",
+            justifyContent: { xs: "center", sm: "flex-start" },
+            width: "100%",
+          }}
         >
           <Button
             variant="contained"
@@ -442,7 +448,7 @@ function WelcomeBanner({
           >
             Find a ride →
           </Button>
-        </Stack>
+        </Box>
       </Box>
     </Paper>
   );

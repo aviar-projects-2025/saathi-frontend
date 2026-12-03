@@ -34,6 +34,7 @@ import CameraAltIcon from "@mui/icons-material/CameraAlt";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import uploadImageToS3 from "../utils/s3Upload.js";
 import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
+import ToastConfig from "../components/ToastConfig.jsx";
 
 /* ─────────────────────────────────────────────────────────────
    Name rules — SINGLE source of truth
@@ -208,6 +209,8 @@ const EditProfile = ({ open, onClose }) => {
 
     const [countryCode, setCountryCode] = useState("+1");
 
+    const toasts = ToastConfig();
+
     useEffect(() => {
         if (currentUser) {
             setFormData(buildFormData(currentUser));
@@ -257,7 +260,7 @@ const EditProfile = ({ open, onClose }) => {
             );
 
             setOtpSent(true);
-            toast.success("OTP sent successfully");
+            toast.success("OTP sent successfully", toasts);
         } catch (error) {
             setMobileError(
                 error?.response?.data?.message || "Failed to send OTP"
@@ -305,12 +308,12 @@ const EditProfile = ({ open, onClose }) => {
 
             toast.success(
                 response?.data?.message ||
-                "Mobile number updated successfully"
+                "Mobile number updated successfully", toasts
             );
         } catch (error) {
             setMobileError(
                 error?.response?.data?.message ||
-                "Invalid or expired OTP"
+                "Invalid or expired OTP", toasts
             );
         } finally {
             setOtpLoading(false);
@@ -621,7 +624,7 @@ const EditProfile = ({ open, onClose }) => {
                 error.response?.data || error.message
             );
             toast.error(
-                error.response?.data?.message || "Failed to update profile"
+                error.response?.data?.message || "Failed to update profile", toasts
             );
         } finally {
             setSubmitLoading(false);

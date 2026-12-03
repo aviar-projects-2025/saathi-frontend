@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
     Dialog, DialogTitle, DialogContent, DialogActions, Button,
-    Typography, Box, Avatar, IconButton, TextField, Radio, RadioGroup,
+    Typography, Box, IconButton, TextField, Radio, RadioGroup,
     FormControlLabel, Chip, Stack,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -14,6 +14,21 @@ import { toast } from "react-toastify";
 import ToastConfig from "../components/ToastConfig.jsx";
 import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
 import { formatDate } from "../utils/formatDate";
+
+// ───────────────────────────────────────────────────────────
+// Responsive tokens (xs = phones, sm = tablets, md+ = desktop)
+// ───────────────────────────────────────────────────────────
+const FS = {
+    title: { xs: "1.05rem", sm: "1.2rem", md: "1.25rem" },
+    label: { xs: "0.85rem", sm: "0.9rem", md: "0.95rem" },
+    name: { xs: "0.9rem", sm: "0.95rem", md: "1rem" },
+    sub: { xs: "0.75rem", sm: "0.8rem", md: "0.85rem" },
+    info: { xs: "0.75rem", sm: "0.8rem", md: "0.85rem" },
+    btn: { xs: "0.8rem", sm: "0.85rem", md: "0.9rem" },
+    chip: { xs: "0.75rem", sm: "0.8rem", md: "0.85rem" },
+};
+const AVATAR_SIZE = { xs: 40, sm: 46, md: 52 };
+const STAR_SIZE = { xs: 32, sm: 38, md: 42 };
 
 export default function RideRatingReportModal({
     open,
@@ -184,7 +199,23 @@ export default function RideRatingReportModal({
         "Other",
     ];
 
-    console.log(targetUser,'targetUser')
+    // Shared responsive styles
+    const titleSx = { display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1, px: { xs: 1.5, sm: 2.5 }, pt: { xs: 1.5, sm: 2 }, gap: 1 };
+    const contentSx = { pb: 1, px: { xs: 1.5, sm: 2.5 } };
+    const actionsSx = {
+        p: { xs: 1.5, sm: 2 },
+        pt: 1,
+        justifyContent: "space-between",
+        alignItems: { xs: "stretch", sm: "center" },
+        flexDirection: { xs: "column-reverse", sm: "row" },
+        flexWrap: "wrap",
+        gap: 1,
+        "& > :not(style)": { m: 0 },
+    };
+    const textFieldSx = {
+        "& .MuiOutlinedInput-root": { borderRadius: 2 },
+        "& .MuiInputBase-input, & .MuiInputBase-inputMultiline": { fontSize: { xs: "0.85rem", sm: "0.95rem" } },
+    };
 
     return (
         <Dialog
@@ -192,50 +223,77 @@ export default function RideRatingReportModal({
             onClose={handleDialogClose}
             maxWidth="xs"
             fullWidth
-            PaperProps={{ sx: { borderRadius: 3, p: 1, maxWidth: 450, mx: "auto" } }}
+            scroll="paper"
+            PaperProps={{
+                sx: {
+                    borderRadius: { xs: 2, sm: 3 },
+                    p: { xs: 0.5, sm: 1 },
+                    maxWidth: 450,
+                    width: { xs: "calc(100% - 24px)", sm: "100%" },
+                    m: { xs: 1.5, sm: 3 },
+                    maxHeight: { xs: "calc(100% - 24px)", sm: "calc(100% - 48px)" },
+                    mx: "auto",
+                },
+            }}
         >
             {view === "rating" ? (
                 <>
-                    <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1 }}>
-                        <Typography variant="h6" fontWeight={800} color="#1A2B4C">Rate your ride</Typography>
-                        <IconButton onClick={handleLater} size="small"><CloseIcon /></IconButton>
+                    <DialogTitle sx={titleSx}>
+                        <Typography variant="h6" fontWeight={800} color="#1A2B4C" sx={{ fontSize: FS.title }}>
+                            Rate your ride
+                        </Typography>
+                        <IconButton onClick={handleLater} size="small" aria-label="Close"><CloseIcon /></IconButton>
                     </DialogTitle>
 
-                    <DialogContent sx={{ pb: 1 }}>
-                        <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-                            <ProtectedAvatar src={targetUser?.profileImageUrl} sx={{ bgcolor: "#E3F2FD", color: "#1565C0", fontWeight: 700 }}>{userInitials}</ProtectedAvatar>
-                            <Box>
-                                <Typography fontWeight={700} fontSize="0.95rem">{userName}</Typography>
-                                <Typography variant="body2" color="text.secondary" fontSize="0.8rem">
+                    <DialogContent sx={contentSx}>
+                        <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} alignItems="center" sx={{ mb: { xs: 2, sm: 3 }, minWidth: 0 }}>
+                            <ProtectedAvatar
+                                src={targetUser?.profileImageUrl}
+                                sx={{
+                                    bgcolor: "#E3F2FD",
+                                    color: "#1565C0",
+                                    fontWeight: 700,
+                                    width: AVATAR_SIZE,
+                                    height: AVATAR_SIZE,
+                                    fontSize: { xs: "0.9rem", sm: "1rem", md: "1.1rem" },
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {userInitials}
+                            </ProtectedAvatar>
+                            <Box sx={{ minWidth: 0 }}>
+                                <Typography fontWeight={700} fontSize={FS.name} sx={{ wordBreak: "break-word" }}>{userName}</Typography>
+                                <Typography variant="body2" color="text.secondary" fontSize={FS.sub} sx={{ wordBreak: "break-word" }}>
                                     {routeLabel}
                                     {dateLabel ? ` • ${dateLabel}` : ""}
                                 </Typography>
                             </Box>
                         </Stack>
 
-                        <Typography fontWeight={700} fontSize="0.9rem" sx={{ mb: 1 }}>Overall</Typography>
-                        <Box sx={{ display: "flex", gap: 0.5, mb: 3 }}>
+                        <Typography fontWeight={700} fontSize={FS.label} sx={{ mb: 1 }}>Overall</Typography>
+                        <Box sx={{ display: "flex", justifyContent: { xs: "center", sm: "flex-start" }, gap: { xs: 0.25, sm: 0.5 }, mb: { xs: 2, sm: 3 } }}>
                             {[1, 2, 3, 4, 5].map((star) => (
                                 <IconButton
                                     key={star}
                                     onClick={() => setRating(star)}
                                     onMouseEnter={() => setHoverRating(star)}
                                     onMouseLeave={() => setHoverRating(0)}
-                                    sx={{ p: 0.5 }}
+                                    aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                                    sx={{ p: { xs: 0.25, sm: 0.5 } }}
                                 >
                                     {star <= (hoverRating || rating) ? (
-                                        <StarIcon sx={{ color: "#FFB300", fontSize: 40 }} />
+                                        <StarIcon sx={{ color: "#FFB300", fontSize: STAR_SIZE }} />
                                     ) : (
-                                        <StarBorderIcon sx={{ color: "#D1D5DB", fontSize: 40 }} />
+                                        <StarBorderIcon sx={{ color: "#D1D5DB", fontSize: STAR_SIZE }} />
                                     )}
                                 </IconButton>
                             ))}
                         </Box>
 
-                        <Typography fontWeight={700} fontSize="0.9rem" sx={{ mb: 1 }}>
-                            What went well <Typography component="span" variant="body2" color="text.secondary">(optional)</Typography>
+                        <Typography fontWeight={700} fontSize={FS.label} sx={{ mb: 1 }}>
+                            What went well <Typography component="span" variant="body2" color="text.secondary" sx={{ fontSize: FS.sub }}>(optional)</Typography>
                         </Typography>
-                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: { xs: 2, sm: 3 } }}>
                             {RATING_TAGS.map((tag) => {
                                 const isSelected = selectedTags.includes(tag);
                                 return (
@@ -248,6 +306,8 @@ export default function RideRatingReportModal({
                                             color: isSelected ? "#fff" : "#333",
                                             border: isSelected ? "1px solid #C83F08" : "1px solid #D1D5DB",
                                             fontWeight: 600,
+                                            fontSize: FS.chip,
+                                            height: { xs: 28, sm: 32 },
                                             "&:hover": { bgcolor: isSelected ? "#A93205" : "#F3F4F6" },
                                         }}
                                     />
@@ -255,8 +315,8 @@ export default function RideRatingReportModal({
                             })}
                         </Stack>
 
-                        <Typography fontWeight={700} fontSize="0.9rem" sx={{ mb: 1 }}>
-                            Comment <Typography component="span" variant="body2" color="text.secondary">(optional, public on their Trust Profile)</Typography>
+                        <Typography fontWeight={700} fontSize={FS.label} sx={{ mb: 1 }}>
+                            Comment <Typography component="span" variant="body2" color="text.secondary" sx={{ fontSize: FS.sub }}>(optional, public on their Trust Profile)</Typography>
                         </Typography>
                         <TextField
                             fullWidth
@@ -265,34 +325,36 @@ export default function RideRatingReportModal({
                             placeholder="Write a comment..."
                             value={comment}
                             onChange={(e) => setComment(e.target.value)}
-                            sx={{ mb: 3, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                            sx={{ mb: { xs: 2, sm: 3 }, ...textFieldSx }}
                         />
 
-                        <Box sx={{ bgcolor: "#E3F2FD", p: 1.5, borderRadius: 2, display: "flex", gap: 1 }}>
-                            <InfoOutlinedIcon sx={{ color: "#1565C0", fontSize: 20, mt: 0.2 }} />
-                            <Typography fontSize="0.8rem" color="#1565C0" lineHeight={1.4}>
+                        <Box sx={{ bgcolor: "#E3F2FD", p: { xs: 1, sm: 1.5 }, borderRadius: 2, display: "flex", gap: 1 }}>
+                            <InfoOutlinedIcon sx={{ color: "#1565C0", fontSize: { xs: 18, sm: 20 }, mt: 0.2, flexShrink: 0 }} />
+                            <Typography fontSize={FS.info} color="#1565C0" lineHeight={1.4}>
                                 You can rate for 48 hours after the ride. Ratings can't be edited after you submit. Had a problem? Use Report instead.
                             </Typography>
                         </Box>
                     </DialogContent>
 
-                    <DialogActions sx={{ p: 2, pt: 1, justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+                    <DialogActions sx={actionsSx}>
                         <Button
                             onClick={() => setView("report")}
                             variant="text"
-                            sx={{ color: "#6B7280", fontWeight: 600, fontSize: "0.85rem" }}
+                            sx={{ color: "#6B7280", fontWeight: 600, fontSize: FS.btn }}
                         >
                             Report instead
                         </Button>
 
-                        <Box sx={{ display: "flex", gap: 1 }}>
+                        <Box sx={{ display: "flex", gap: 1, width: { xs: "100%", sm: "auto" } }}>
                             <Button
                                 onClick={handleLater}
                                 variant="outlined"
                                 sx={{
+                                    flex: { xs: 1, sm: "none" },
                                     borderColor: "#D1D5DB",
                                     color: "#374151",
                                     fontWeight: 700,
+                                    fontSize: FS.btn,
                                     py: 1,
                                     borderRadius: 2,
                                     "&:hover": { bgcolor: "#F3F4F6" },
@@ -306,9 +368,11 @@ export default function RideRatingReportModal({
                                 disabled={loading}
                                 variant="contained"
                                 sx={{
+                                    flex: { xs: 1, sm: "none" },
                                     bgcolor: "#C83F08",
                                     color: "#fff",
                                     fontWeight: 700,
+                                    fontSize: FS.btn,
                                     py: 1,
                                     borderRadius: 2,
                                     "&:hover": { bgcolor: "#A93205" },
@@ -321,13 +385,15 @@ export default function RideRatingReportModal({
                 </>
             ) : (
                 <>
-                    <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1 }}>
-                        <Typography variant="h6" fontWeight={800} color="#1A2B4C">Report {userName.split(" ")[0]}</Typography>
-                        <IconButton onClick={handleLater} size="small"><CloseIcon /></IconButton>
+                    <DialogTitle sx={titleSx}>
+                        <Typography variant="h6" fontWeight={800} color="#1A2B4C" sx={{ fontSize: FS.title, wordBreak: "break-word" }}>
+                            Report {userName.split(" ")[0]}
+                        </Typography>
+                        <IconButton onClick={handleLater} size="small" aria-label="Close"><CloseIcon /></IconButton>
                     </DialogTitle>
 
-                    <DialogContent sx={{ pb: 1 }}>
-                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    <DialogContent sx={contentSx}>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: FS.sub }}>
                             Reports are private. The member is not told who reported them.
                         </Typography>
 
@@ -340,21 +406,21 @@ export default function RideRatingReportModal({
                                         bgcolor: reportReason === option ? "#FFF3E0" : "#fff",
                                         borderRadius: 2,
                                         mb: 1,
-                                        px: 1,
+                                        px: { xs: 0.5, sm: 1 },
                                     }}
                                 >
                                     <FormControlLabel
                                         value={option}
-                                        control={<Radio sx={{ color: "#C83F08", "&.Mui-checked": { color: "#C83F08" } }} />}
-                                        label={<Typography fontWeight={reportReason === option ? 700 : 500} fontSize="0.9rem">{option}</Typography>}
+                                        control={<Radio size="small" sx={{ color: "#C83F08", "&.Mui-checked": { color: "#C83F08" } }} />}
+                                        label={<Typography fontWeight={reportReason === option ? 700 : 500} fontSize={FS.label}>{option}</Typography>}
                                         sx={{ width: "100%", m: 0, py: 0.5 }}
                                     />
                                 </Box>
                             ))}
                         </RadioGroup>
 
-                        <Typography fontWeight={700} fontSize="0.9rem" sx={{ mb: 1, mt: 2 }}>
-                            Details <Typography component="span" variant="body2" color="text.secondary">(optional)</Typography>
+                        <Typography fontWeight={700} fontSize={FS.label} sx={{ mb: 1, mt: 2 }}>
+                            Details <Typography component="span" variant="body2" color="text.secondary" sx={{ fontSize: FS.sub }}>(optional)</Typography>
                         </Typography>
                         <TextField
                             fullWidth
@@ -363,18 +429,18 @@ export default function RideRatingReportModal({
                             placeholder="Tell us what happened."
                             value={reportDetails}
                             onChange={(e) => setReportDetails(e.target.value)}
-                            sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                            sx={{ mb: 2, ...textFieldSx }}
                         />
 
-                        <Box sx={{ bgcolor: "#FEF3C7", p: 1.5, borderRadius: 2 }}>
-                            <Typography fontSize="0.8rem" color="#92400E" lineHeight={1.4}>
+                        <Box sx={{ bgcolor: "#FEF3C7", p: { xs: 1, sm: 1.5 }, borderRadius: 2 }}>
+                            <Typography fontSize={FS.info} color="#92400E" lineHeight={1.4}>
                                 If you are in danger, call 911. After 3 reports from different members the account is suspended automatically and a moderator reviews it within 24 hours.
                             </Typography>
                         </Box>
                     </DialogContent>
 
-                    <DialogActions sx={{ p: 2, pt: 1, justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-                        <Button onClick={() => setView("rating")} variant="text" sx={{ color: "#6B7280", fontWeight: 600, fontSize: "0.85rem" }}>
+                    <DialogActions sx={actionsSx}>
+                        <Button onClick={() => setView("rating")} variant="text" sx={{ color: "#6B7280", fontWeight: 600, fontSize: FS.btn }}>
                             Back to rating
                         </Button>
                         <Button
@@ -386,6 +452,7 @@ export default function RideRatingReportModal({
                                 bgcolor: "#D32F2F",
                                 color: "#fff",
                                 fontWeight: 700,
+                                fontSize: FS.btn,
                                 py: 1,
                                 borderRadius: 2,
                                 "&:hover": { bgcolor: "#B71C1C" },

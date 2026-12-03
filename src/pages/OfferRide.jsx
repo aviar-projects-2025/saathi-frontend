@@ -762,7 +762,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
       const token = localStorage.getItem("token");
 
       if (!token) {
-        toast.error("Please log in to continue");
+        toast.error("Please log in to continue",TOASTS);
         return;
       }
 
@@ -776,18 +776,18 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
           { requestRideId: requestRide._id, offerDetails: payload },
           config
         );
-        toast.success(response.data?.message || "Your offer has been sent to the passenger");
+        toast.success(response.data?.message || "Your offer has been sent to the passenger",TOASTS);
         onClose();
         return;
       }
 
       await axios.post(`${Api}/rides/`, payload, config);
-      toast.success("Ride posted successfully");
+      toast.success("Ride posted successfully", TOASTS);
       if (onClose) onClose();
       navigate("/myride", { state: { tab: 2, refresh: true, refreshKey: Date.now() } });
     } catch (error) {
       console.error("Unable to submit offer:", error);
-      toast.error(error.response?.data?.message || "Unable to submit your offer");
+      toast.error(error.response?.data?.message || "Unable to submit your offer", TOASTS);
     } finally {
       setSaving(false);
     }
@@ -865,21 +865,144 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
     setServerError("");
     setTimeConflictMsg("");
   };
-  // Strip digits — notes must not contain numbers/phone numbers
-  const sanitizeNotes = (value) => {
+  // Strip digits — notes must not contain numbers/phone numbers, emails, or profanity. 
+
+  // FILTER SETTINGS
+  // ========================================
+
+  const FILTER_SETTINGS = {
+    profanity: true,
+    email: false,       // true = restrict email, false = allow email
+    phoneNumber: false, // true = restrict phone, false = allow phone
+  };
+
+  // PROFANITY / BAD WORD LIST
+  // ==========================
+
+  const BAD_WORDS = [
+    // general profanity
+    "ass", "asshole", "arse", "arsehole", "bastard", "bitch", "bitches", "bloody",
+    "bollocks", "bullshit", "crap", "cunt", "damn", "dammit", "dick", "dickhead",
+    "dipshit", "douche", "douchebag", "fuck", "fucker", "fuckers", "fucking",
+    "fucked", "fuk", "fck", "motherfucker", "goddamn", "hell", "jackass",
+    "piss", "pissed", "prick", "shit", "shitty", "shithead", "bullshitter",
+    "slut", "slutty", "whore", "twat", "wanker", "tosser", "bugger", "bollock",
+
+    // sexual / body terms
+    "porn", "porno", "pornography", "sex", "sexy", "nude", "nudes", "naked",
+    "boob", "boobs", "tits", "titties", "penis", "vagina", "pussy", "cock",
+    "cum", "cumshot", "blowjob", "handjob", "anal", "orgasm", "masturbate",
+    "horny", "erotic", "fetish", "dildo", "milf", "rape", "rapist", "molest",
+    "pedo", "pedophile", "incest", "hooker", "prostitute", "escort", "nigga",
+
+    // private body parts (anatomical + slang)
+    "breast", "breasts", "nipple", "nipples", "areola", "cleavage",
+    "butt", "butthole", "buttocks", "anus", "rectum", "asshole", "arsehole",
+    "testicle", "testicles", "testes", "balls", "ballsack", "nutsack", "scrotum",
+    "genital", "genitals", "genitalia", "groin", "crotch", "privates",
+    "vagina", "vaginas", "vaginal", "vaginae", "vageen", "vajina", "vjj",
+    "pussy", "pussys", "puss", "snatch", "punani", "cooter", "twat", "gash",
+    "vulva", "labia", "clitoris", "clit", "vag", "vajayjay", "cooch", "coochie",
+    "muff", "penis", "dong", "schlong", "wiener", "willy", "foreskin",
+    "boner", "erection", "semen", "sperm", "bumhole", "pubes", "pubic",
+    "dick", "dicks", "cocks", "pussies", "tit", "knockers", "jugs", "rack",
+
+    // insults
+    "idiot", "moron", "imbecile", "retard", "retarded", "stupid", "dumbass",
+    "dumbo", "loser", "scumbag", "scum", "trash", "pervert", "creep", "freak",
+    "lunatic", "psycho", "bimbo", "cow", "pig", "dog",
+
+    // slurs (filtered for community safety)
+    "nigger", "nigga", "faggot", "fag", "dyke", "tranny", "spic", "chink",
+    "gook", "kike", "wetback", "coon", "paki", "raghead", "towelhead",
+    "cracker", "honky", "beaner", "retard", "slope", "negro",
+
+    // violence / threats
+    "kill", "kills", "killed", "killing", "killer", "kill yourself", "kill you",
+    "kill him", "kill her", "kill them", "kys", "murder", "murderer", "murdered",
+    "stab", "stabbed", "stabbing", "shoot", "shot", "shooting", "shooter",
+    "shoot you", "stab you", "gun", "guns", "rifle", "pistol", "knife", "knives",
+    "sword", "bomb", "bombing", "explode", "explosion", "grenade", "terrorist",
+    "terrorism", "massacre", "slaughter", "behead", "strangle", "choke", "hang yourself",
+    "suicide", "die", "go die", "drop dead", "rot in hell", "beat you", "beat up",
+    "punch", "assault", "attack", "abuse", "abuser", "torture", "lynch", "genocide",
+    "hostage", "kidnap", "kidnapped", "kidnapper", "abduct", "hitman", "bloodbath",
+    "gore", "acid attack", "burn you", "hurt you", "hurt her", "break your legs", "watch your back", "get you killed",
+
+    // common abbreviations / obfuscations
+    "wtf", "stfu", "gtfo", "lmfao", "fml", "af", "sob", "pos", "mf", "mofo",
+    "sh1t", "f4ck", "fuxk", "b1tch", "a55", "a$$", "d1ck", "c0ck", "p0rn",
+  ];
+
+  // Escape special regex characters
+  const escapeRegex = (word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+
+  // 1. PROFANITY FILTER
+  // ====================
+
+  const sanitizeProfanity = (value) => {
+    if (!value) return "";
+
     let sanitized = value;
 
-    // Remove email addresses
-    sanitized = sanitized.replace(
-      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
-      ""
-    );
+    BAD_WORDS.forEach((word) => {
+      if (!word.trim()) return;
 
-    // Remove 10-digit phone numbers
-    sanitized = sanitized.replace(
-      /(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)/g,
-      ""
-    );
+      const regex = new RegExp(
+        `\\b${escapeRegex(word)}\\b`,
+        "gi"
+      );
+
+      sanitized = sanitized.replace(regex, "");
+    });
+
+    return sanitized;
+  };
+
+
+  // 2. EMAIL FILTER
+  // ===============
+
+  const sanitizeEmail = (value) => {
+    if (!value) return "";
+
+    const emailRegex =
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+
+    return value.replace(emailRegex, "");
+  };
+
+
+  // 3. PHONE NUMBER FILTER
+  // =======================
+
+  const sanitizePhoneNumber = (value) => {
+    if (!value) return "";
+
+    // Remove complete 10-digit numbers
+    return value.replace(/\d{10}/g, "");
+  };
+  // 4. COMBINED SANITIZATION
+  // =========================
+
+  const sanitizeNotes = (value) => {
+    if (!value) return "";
+
+    let sanitized = value;
+
+    if (FILTER_SETTINGS.profanity) {
+      sanitized = sanitizeProfanity(sanitized);
+    }
+
+    if (FILTER_SETTINGS.email) {
+      sanitized = sanitizeEmail(sanitized);
+    }
+
+    if (FILTER_SETTINGS.phoneNumber) {
+      sanitized = sanitizePhoneNumber(sanitized);
+    }
 
     return sanitized;
   };

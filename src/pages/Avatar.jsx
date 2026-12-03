@@ -127,7 +127,7 @@ const ProfileModal = ({
     const user = useUser();
     const { openChatWith } = useChatModal();
 
-    console.log(selectedProfile,'selectedProfile')
+    console.log(selectedProfile, 'selectedProfile')
 
     const profileId = selectedProfile?._id || selectedProfile?.id;
 
@@ -202,7 +202,7 @@ const ProfileModal = ({
         ...(fullProfile || {}),
     };
 
-    console.log(fullProfile ,'fullProfile ')
+    console.log(fullProfile, 'fullProfile ')
 
     const fullName =
         `${p?.firstName || ""} ${p?.lastName || ""}`.trim() ||
@@ -598,79 +598,47 @@ const ProfileModal = ({
                                     },
                                 }}
                             >
-                                <Stack
-                                    direction="row"
-                                    spacing={1.2}
-                                    alignItems="center"
+                                <Box
+                                    sx={{
+                                        display: "flex",
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        gap: 1.2,
+                                        width: "100%",
+                                    }}
                                 >
                                     <Box
                                         sx={{
-                                            width: {
-                                                xs: 30,
-                                                sm: 34,
-                                            },
-
-                                            height: {
-                                                xs: 30,
-                                                sm: 34,
-                                            },
-
+                                            width: { xs: 30, sm: 34 },
+                                            height: { xs: 30, sm: 34 },
                                             borderRadius: "50%",
-
-                                            bgcolor:
-                                                "rgba(46,125,50,0.12)",
-
+                                            bgcolor: "rgba(46,125,50,0.12)",
                                             color: GREEN,
-
                                             display: "grid",
                                             placeItems: "center",
-
                                             flexShrink: 0,
                                         }}
                                     >
-                                        <PersonAddAlt1OutlinedIcon
-                                            sx={{
-                                                fontSize: 19,
-                                            }}
-                                        />
+                                        <PersonAddAlt1OutlinedIcon sx={{ fontSize: 19 }} />
                                     </Box>
 
-                                    <Box
-                                        sx={{
-                                            minWidth: 0,
-                                            flex: 1,
-                                        }}
-                                    >
+                                    <Box sx={{ minWidth: 0, flex: 1 }}>
                                         {referrerName && (
                                             <Typography
                                                 sx={{
-                                                    fontSize: {
-                                                        xs: "0.79rem",
-                                                        sm: "0.88rem",
-                                                    },
-
+                                                    fontSize: { xs: "0.79rem", sm: "0.88rem" },
                                                     color: DARK,
                                                     lineHeight: 1.5,
                                                     overflowWrap: "anywhere",
                                                 }}
                                             >
-                                                <Box
-                                                    component="span"
-                                                    sx={{
-                                                        fontWeight: 700,
-                                                    }}
-                                                >
+                                                <Box component="span" sx={{ fontWeight: 700 }}>
                                                     Vouched for by {referrerName}
                                                 </Box>
 
                                                 {approvedOn && (
-                                                    <Box
-                                                        component="span"
-                                                        sx={{
-                                                            color: "#666",
-                                                            fontWeight: 400,
-                                                        }}
-                                                    >
+                                                    <Box component="span" sx={{ color: "#666", fontWeight: 400 }}>
                                                         {" "}· approved on {approvedOn}
                                                     </Box>
                                                 )}
@@ -680,10 +648,7 @@ const ProfileModal = ({
                                         {!referrerName && approvedOn && (
                                             <Typography
                                                 sx={{
-                                                    fontSize: {
-                                                        xs: "0.79rem",
-                                                        sm: "0.88rem",
-                                                    },
+                                                    fontSize: { xs: "0.79rem", sm: "0.88rem" },
                                                     color: DARK,
                                                 }}
                                             >
@@ -691,7 +656,7 @@ const ProfileModal = ({
                                             </Typography>
                                         )}
                                     </Box>
-                                </Stack>
+                                </Box>
                             </Box>
                         )
                     )}
@@ -705,9 +670,9 @@ const ProfileModal = ({
                             width: "100%",
                             boxSizing: "border-box",
                             bgcolor: "#FAFAFA",
-                            borderRadius: {xs: 2.5,sm: 3,},
+                            borderRadius: { xs: 2.5, sm: 3, },
                             border: "1px solid #EEEEEE",
-                            py: {xs: 1.5,sm: 2,}, px: 1,
+                            py: { xs: 1.5, sm: 2, }, px: 1,
                             display: "flex",
                             justifyContent: "space-around",
                             alignItems: "center",
@@ -877,7 +842,7 @@ const ProfileModal = ({
                         Message Button
                     ───────────────────────── */}
 
-                    {console.log(p,'p')}
+                    {console.log(p, 'p')}
                     {!isOwnProfile && profileId && (
                         <Button
                             variant="contained"

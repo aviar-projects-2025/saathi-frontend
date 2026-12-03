@@ -905,7 +905,7 @@ const UserProfile = () => {
           const tags = Array.isArray(review.tags) ? review.tags : [];
           const ratingValue = Number(review.rating) || 0;
           const reviewDate = review.createdAt ? new Date(review.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
-
+          // console.log("authorName:", review);
           return (
             <Box key={review._id || review.id || index}>
               <Stack direction="row" sx={{ py: 2.5, gap: 2 }}>
@@ -1019,7 +1019,7 @@ const UserProfile = () => {
                 "&:focus-visible": { outline: `2px solid ${C.saffron}`, outlineOffset: 2 },
               }}
             >
-              {console.log(post,'post')}
+              {console.log(post, 'post')}
               <Box sx={{ position: "relative" }}>
                 {image ? (
                   <Box

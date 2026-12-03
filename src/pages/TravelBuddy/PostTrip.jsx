@@ -4,6 +4,9 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import Api from "../../Api";
 
+import ToastConfig from "../../components/ToastConfig";
+
+
 import {
   Alert,
   Box,
@@ -673,6 +676,8 @@ export default function PostTrip() {
       ? requestedRole
       : "parent";
 
+  const toasts = ToastConfig();
+
   const [form, setForm] = useState(() => ({
     ...INITIAL_FORM,
     role: initialRole,
@@ -695,7 +700,7 @@ export default function PostTrip() {
 
   useEffect(() => {
     if (isEditMode && editTrip.status !== "OPEN") {
-      toast.error("This trip can no longer be edited because it is matched or cancelled.");
+      toast.error("This trip can no longer be edited because it is matched or cancelled.", toasts);
       navigate("/travelbuddy", { replace: true });
     }
   }, [isEditMode, editTrip, navigate]);
@@ -725,7 +730,7 @@ export default function PostTrip() {
       const payload = buildPayload();
       const token = localStorage.getItem("token");
       if (!token) {
-        toast.error("Please log in to continue.");
+        toast.error("Please log in to continue.", toasts);
         setSubmitting(false);
         return;
       }
@@ -733,7 +738,7 @@ export default function PostTrip() {
 
       if (isEditMode) {
         await axios.patch(`${Api}/travel-buddy/${editTrip._id}`, payload, config);
-        toast.success("Trip updated successfully!");
+        toast.success("Trip updated successfully!", toasts);
         navigate("/travelbuddy");
         return;
       }
@@ -753,7 +758,7 @@ export default function PostTrip() {
         setContactConsentOpen(false);
       } else {
         await axios.post(`${Api}/travel-buddy`, payload, config);
-        toast.success("Trip posted successfully!");
+        toast.success("Trip posted successfully!", toasts);
       }
 
       navigate("/travelbuddy");
@@ -761,7 +766,7 @@ export default function PostTrip() {
       console.error(error);
       toast.error(
         error.response?.data?.message ||
-        (isEditMode ? "Failed to update trip" : "Failed to post trip")
+        (isEditMode ? "Failed to update trip" : "Failed to post trip"), toasts
       );
     } finally {
       setSubmitting(false);
