@@ -248,6 +248,7 @@ export default function RideRatingReportModal({
                     <DialogContent sx={contentSx}>
                         <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} alignItems="center" sx={{ mb: { xs: 2, sm: 3 }, minWidth: 0 }}>
                             <ProtectedAvatar
+                                src={targetUser?.profileImageUrl}
                                 sx={{
                                     bgcolor: "#E3F2FD",
                                     color: "#1565C0",
