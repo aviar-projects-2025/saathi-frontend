@@ -47,13 +47,6 @@ const isMatched = (ride) => ride?.kind === "request" && Boolean(ride?.helpPropos
 const getRefId = (v) => v?._id || v?.id || v;
 const idOf = (r) => String(r?._id || r?.id || "");
 
-/**
- * roleOf
- * Returns "offer" if I am the driver/owner, "request" if I am the passenger/requester.
- *
- * myRequests: the merged list of bookride docs (received + sent) for the current user.
- * Only consulted for offer rides, to detect "I requested a seat on someone else's ride".
- */
 const roleOf = (ride, userId, myRequests = []) => {
   const me = String(userId || "");
   if (!ride) return "offer";
@@ -61,30 +54,24 @@ const roleOf = (ride, userId, myRequests = []) => {
   const driverIsMe = String(getRefId(ride?.actualDriver) || "") === me;
   const ownerIsMe = String(getRefId(ride?.createdBy) || "") === me;
 
-  // Request rides: I am the requester (owner) unless I am also the confirmed driver.
   if (ride?.kind === "request") {
     if (isMatched(ride) && driverIsMe && !ownerIsMe) return "offer";
     return "request";
   }
 
-  // Offer rides: I am the driver if I created it OR I am the actual driver.
   if (ownerIsMe || driverIsMe) return "offer";
 
-  // Offer ride I did not create: check if I have a request on it.
   if (Array.isArray(myRequests) && myRequests.length > 0) {
     const hasMyRequest = myRequests.some((req) => {
       const reqRideId = String(getRefId(req?.rideId) || "");
       if (reqRideId !== String(idOf(ride))) return false;
       const reqBy = String(getRefId(req?.requestedBy) || "");
-      // If backend does not populate requestedBy, fall back to __direction === "sent"
       if (reqBy) return reqBy === me;
       return req?.__direction === "sent";
     });
     if (hasMyRequest) return "request";
   }
 
-  // Default: treat as driver view (safer than showing approve/reject to a stranger,
-  // but the card footer will still degrade gracefully).
   return "offer";
 };
 
@@ -125,7 +112,6 @@ const statusLabelOf = (ride, { pendingCount = 0, requestCount = 0, myRequest = n
       if (isMatched(ride)) return "Driver confirmed";
       return ride?.status === "CLOSED" ? "Request closed" : "Waiting for a driver";
     }
-    // passenger on someone else's offer ride → my own request status
     if (myRequest) {
       const s = String(myRequest.status || "").toUpperCase();
       if (s === "ACCEPTED" || s === "APPROVED") return "Your request approved";
@@ -137,7 +123,6 @@ const statusLabelOf = (ride, { pendingCount = 0, requestCount = 0, myRequest = n
     return "Request sent";
   }
 
-  // driver / offer view
   if (ride?.status === "FULL") return "Filled";
   if (pendingCount > 0) return `${pendingCount} pending request${pendingCount > 1 ? "s" : ""}`;
   if (requestCount > 0) return "All requests handled";
@@ -299,17 +284,13 @@ function RideCard({
   if (isCompleted || isCancelled) {
     footerText = isCompleted ? "This ride is complete" : "This ride was cancelled";
   } else if (!isOffer) {
-    // Passenger / requester view
     if (matched) {
-      // matched request → I'm the requester, show driver
       footerText = <>Driver: {strong(personName(ride.actualDriver))}</>;
     } else if (ride?.kind === "request") {
-      // my own request, no driver yet
       footerText = offersCount > 0
         ? <>{strong(`${offersCount} offer${offersCount > 1 ? "s" : ""}`)} to help you</>
         : "No offers yet · we’ll notify you";
     } else if (myRequest) {
-      // offer ride I requested a seat on
       const s = String(myRequest.status || "").toUpperCase();
       const statusText =
         s === "ACCEPTED" || s === "APPROVED" ? "approved"
@@ -321,7 +302,6 @@ function RideCard({
       footerText = "Request sent";
     }
   } else {
-    // Driver / offer view
     if (matched) {
       footerText = <>Passenger: {strong(personName(ride.createdBy))}</>;
     } else {
@@ -532,13 +512,6 @@ const MyRides = () => {
     await fetchCategory(category, { reset: true });
   };
 
-  /**
-   * Fetch BOTH directions of bookride requests:
-   *   - received: requests other users sent to MY rides
-   *   - sent:     requests I sent to OTHER rides
-   * Merge + tag with __direction so roleOf can detect "I'm a passenger on this offer ride".
-   * If the backend does not support ?type=sent, the .catch() returns [] so the app still works.
-   */
   const fetchAllRequests = async () => {
     if (!currentUserId) return;
     try {
@@ -677,13 +650,19 @@ const MyRides = () => {
       if (ride.travelStatus === "Waiting") {
         await axios.patch(url, { travelStatus: "Started", ...(isHelpDriver ? {} : { startTime: new Date().toISOString() }) }, authConfig());
         toast.success("Ride started", toasts);
+        setConfirmRide(null);
+        await Promise.all([refreshCategory("current"), refreshCategory("history"), fetchRideCounts()]);
       } else if (ride.travelStatus === "Started") {
         await axios.patch(url, { travelStatus: "Completed", endTime: new Date().toISOString() }, authConfig());
         toast.success("Ride completed", toasts);
+        setConfirmRide(null);
+        await Promise.all([refreshCategory("current"), refreshCategory("history"), fetchRideCounts()]);
+        // ★ Rating check AFTER the ride is in history + fresh server state
+        try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
         triggerRatingCheck();
+      } else {
+        setConfirmRide(null);
       }
-      setConfirmRide(null);
-      await Promise.all([refreshCategory("current"), refreshCategory("history"), fetchRideCounts()]);
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to update ride status", toasts);
     } finally {
@@ -782,10 +761,16 @@ const MyRides = () => {
       const t = payload?.type;
       if (!t || !REFRESH_TYPES.has(t)) return;
       refreshAllCategories();
+
+      // ★ Rating prompt on completion — for the passenger/driver who did NOT press the button
+      if (t === "ride_completed" || t === "ride_status") {
+        try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
+        triggerRatingCheck?.();
+      }
     };
     socket.on("notification", onSocketNotification);
     return () => { socket.off("notification", onSocketNotification); };
-  }, [currentUserId]);
+  }, [currentUserId, triggerRatingCheck]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -835,6 +820,22 @@ const MyRides = () => {
     return () => observer.disconnect();
   }, [active.key, activeData.loading, activeData.hasMore, activeData.rides.length]);
 
+  // ★ When a completed ride appears in history, re-check pending ratings once per ride
+  const ratingCheckedForRideIds = useRef(new Set());
+  useEffect(() => {
+    const completed = (data.history.rides || []).filter(
+      (r) => r?.travelStatus === "Completed"
+    );
+    const unChecked = completed.find(
+      (r) => !ratingCheckedForRideIds.current.has(idOf(r))
+    );
+    if (unChecked) {
+      ratingCheckedForRideIds.current.add(idOf(unChecked));
+      try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
+      triggerRatingCheck?.();
+    }
+  }, [data.history.rides, triggerRatingCheck, currentUserId]);
+
   const handleTabChange = async (_, value) => {
     setTab(value);
     const category = tabs[value].key;
@@ -850,14 +851,12 @@ const MyRides = () => {
       const completed = ride?.travelStatus === "Completed";
       const cancelled = ride?.travelStatus === "Cancelled";
 
-      // Requests TO my rides (only those I received — used for manifest & approve/reject)
       const receivedForThisRide = allRequests.filter(
         (req) =>
           req?.__direction === "received" &&
           String(getRefId(req?.rideId) || "") === String(idOf(ride))
       );
 
-      // Any request OF MINE on this ride (either a request ride I created, or an offer ride I requested a seat on)
       const myRequest =
         allRequests.find(
           (req) =>
@@ -866,8 +865,6 @@ const MyRides = () => {
               String(getRefId(req?.requestedBy) || "") === String(currentUserId || ""))
         ) || null;
 
-      // The manifest should be "requests to this ride" when I'm the driver/owner,
-      // and just my own request when I'm a passenger.
       const role = roleOf(ride, currentUserId, allRequests);
       const rideRequests = role === "offer" ? receivedForThisRide : myRequest ? [myRequest] : [];
 
@@ -885,7 +882,6 @@ const MyRides = () => {
       const matched = isMatched(ride);
       const owner = String(getRefId(ride.createdBy) || "") === String(currentUserId || "");
 
-      // Only the driver/owner can edit or cancel their own posted ride.
       const canEdit =
         active.edit && role === "offer" && !completed && !cancelled &&
         ride?.travelStatus !== "Expired" && !matched && !hasApprovedRequests;

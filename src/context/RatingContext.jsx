@@ -101,17 +101,18 @@ export const RatingProvider = ({ children }) => {
 
         const isOwner = ownerId === selfId;
         const isDriver = driverId === selfId;
+        const isOfferRide = ride?.kind === "offer";
 
         let candidate = null;
 
         if (isDriver && !isOwner) {
-          // I was the helper → rate the passenger (owner)
+          // Role C: I was the helper on someone else's request → rate the requester
           candidate = ride.createdBy;
         } else if (isOwner && driverId && !isDriver) {
-          // I'm the passenger, and there's a helper → rate the helper
+          // Role B: I created a request and a helper confirmed → rate the helper
           candidate = ride.actualDriver;
-        } else if (isOwner && !driverId) {
-          // I'm the owner, no helper → rate the first accepted passenger
+        } else if (isOwner && isOfferRide) {
+          // Role A: I created an OFFER ride → rate the first accepted passenger
           try {
             const bookingRes = await axios.get(
               `${Api}/bookride/${currentUserId}?type=received`,
@@ -121,25 +122,25 @@ export const RatingProvider = ({ children }) => {
             const accepted = bookings.find(
               (r) =>
                 String(r.rideId?._id || r.rideId) === String(ride._id) &&
-                r.status === "ACCEPTED"
+                String(r.status || "").toUpperCase() === "ACCEPTED"
             );
             if (accepted?.requestedBy) candidate = accepted.requestedBy;
           } catch (e) {
-            console.warn("[RATING] could not fetch bookings", e.message);
+            console.warn("[RATING] received bookings fetch failed", e.message);
           }
+        } else if (!isOwner && !isDriver && isOfferRide) {
+          // Role D: I'm a passenger on someone else's offer ride → rate the driver
+          candidate = ride.createdBy;
         }
 
-        // ★ GUARD: skip if candidate is missing or is myself
+        // Guard: skip if no candidate resolvable — DO NOT dismiss,
+        // a later check may resolve it (e.g. accepted booking added, actualDriver populated)
         const candidateId = String(candidate?._id || candidate?.id || "");
-        if (!candidate || !candidateId || candidateId === selfId) {
-          // console.log("[RATING] no valid counterparty — dismissing ride", {
-          //   rideId: ride._id,
-          //   ownerId,
-          //   driverId,
-          //   candidateId,
-          //   selfId,
-          // });
-          // Dismiss so we don't keep retrying the same ride
+        if (!candidate || !candidateId) {
+          continue;
+        }
+        if (candidateId === selfId) {
+          // Genuine self-reference — dismiss so we don't loop
           markDismissed(ride._id);
           continue;
         }
@@ -165,21 +166,23 @@ export const RatingProvider = ({ children }) => {
   }, [currentUserId, ratingModalOpen, markDismissed]);
 
   // ───────────────────────────────────────────────────────────
-  // Close handlers
+  // Close handlers — clear the session flag on every exit path
   // ───────────────────────────────────────────────────────────
   const handleRatingSuccess = useCallback((rideId) => {
     markRated(rideId);
+    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
     setRatingModalOpen(false);
     setRatingRide(null);
     setRatingTargetUser(null);
-  }, [markRated]);
+  }, [markRated, currentUserId]);
 
   const handleLater = useCallback((rideId) => {
     if (rideId) markDismissed(rideId);
+    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
     setRatingModalOpen(false);
     setRatingRide(null);
     setRatingTargetUser(null);
-  }, [markDismissed]);
+  }, [markDismissed, currentUserId]);
 
   const handleModalClose = useCallback(() => {
     const rideId = ratingRide?._id;
@@ -189,6 +192,7 @@ export const RatingProvider = ({ children }) => {
         markDismissed(rideId);
       }
     }
+    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
     setRatingModalOpen(false);
     setRatingRide(null);
     setRatingTargetUser(null);
@@ -205,12 +209,24 @@ export const RatingProvider = ({ children }) => {
 
   useEffect(() => {
     if (!currentUserId) return;
-    const onRideCompleted = () => checkForUnratedRides();
-    socket.on("ride_completed", onRideCompleted);
-    window.addEventListener("rideDataChanged", onRideCompleted);
+
+    const trigger = () => {
+      try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
+      checkForUnratedRides();
+    };
+
+    socket.on("ride_completed", trigger);
+    const onNotification = (payload) => {
+      const t = payload?.type;
+      if (t === "ride_completed" || t === "ride_status") trigger();
+    };
+    socket.on("notification", onNotification);
+    window.addEventListener("rideDataChanged", trigger);
+
     return () => {
-      socket.off("ride_completed", onRideCompleted);
-      window.removeEventListener("rideDataChanged", onRideCompleted);
+      socket.off("ride_completed", trigger);
+      socket.off("notification", onNotification);
+      window.removeEventListener("rideDataChanged", trigger);
     };
   }, [currentUserId, checkForUnratedRides]);
 
