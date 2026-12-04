@@ -1,4 +1,4 @@
-// components/RideDetailsModal.jsx
+// components/RideDetails.jsx
 import { useState, useEffect, useRef } from "react";
 import {
   Dialog, DialogContent, DialogTitle, DialogContentText, DialogActions, Box,
@@ -89,14 +89,6 @@ const requestVisual = (request) => {
   if (status === "AUTO_REJECTED") return { label: "Auto Rejected", color: TOKENS.red, bg: TOKENS.redSoft };
   return { label: "", color: "transparent", bg: "transparent" };
 };
-
-function stationCode(name = "") {
-  const clean = name.trim();
-  if (!clean) return "—";
-  const words = clean.split(/\s+/);
-  if (words.length === 1) return clean.slice(0, 3).toUpperCase();
-  return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
-}
 
 const formFrom = (ride) => ride?.from || "—";
 const formTo = (ride) => ride?.destination || "—";
@@ -271,27 +263,23 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
               }}
               sx={{ color: TOKENS.inkSoft, p: 0.5 }}
             >
-              {open ? (
-                <KeyboardArrowUpIcon />
-              ) : (
-                <KeyboardArrowDownIcon />
-              )}
+              {open ? (<KeyboardArrowUpIcon />) : (<KeyboardArrowDownIcon />)}
             </IconButton>
           </Stack>
         </Box>
 
         <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleMenuClose} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }} PaperProps={{ sx: { borderRadius: 2, minWidth: 140, boxShadow: "0 4px 20px rgba(0,0,0,0.15)" } }}>
-          <MenuItem onClick={handleRejectClick} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.85rem", color: TOKENS.red, fontWeight: 600 }}>Reject</MenuItem>
+          <MenuItem onClick={handleRejectClick} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.85rem", color: TOKENS.red, fontWeight: 600 }}>Remove passenger</MenuItem>
         </Menu>
 
         <Dialog open={editApproval} onClose={() => setEditApproval(false)}>
-          <DialogTitle>Reject Request</DialogTitle>
+          <DialogTitle>Remove Passenger</DialogTitle>
           <DialogContent>
-            {pendingReq > 0 ? `This will reject ${approvedSeats} approved seat(s) AND ${pendingReq} pending seat(s).` : `Do you want to reject the ${approvedSeats} approved seat(s)?`}
+            {pendingReq > 0 ? `This will remove ${approvedSeats} approved seat(s) AND ${pendingReq} pending seat(s).` : `Do you want to remove the ${approvedSeats} approved seat(s)?`}
           </DialogContent>
           <DialogActions sx={{ px: { xs: 2, sm: 3 }, pb: { xs: 2, sm: 2.5 }, gap: 1 }}>
             <Button onClick={() => setEditApproval(false)} disabled={isBusy || rejectApprovedLoading} sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, color: TOKENS.inkSoft }}>Cancel</Button>
-            <Button onClick={handleRejectApproved} disabled={isBusy || rejectApprovedLoading} variant="contained" sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, minWidth: 96, bgcolor: TOKENS.red, "&:hover": { bgcolor: TOKENS.red, opacity: 0.9 } }}>{rejectApprovedLoading ? "Rejecting..." : "Reject All"}</Button>
+            <Button onClick={handleRejectApproved} disabled={isBusy || rejectApprovedLoading} variant="contained" sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, minWidth: 96, bgcolor: TOKENS.red, "&:hover": { bgcolor: TOKENS.red, opacity: 0.9 } }}>{rejectApprovedLoading ? "Removing..." : "Remove"}</Button>
           </DialogActions>
         </Dialog>
 
@@ -303,17 +291,13 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
               {request?.members?.length > 0 && (
                 <>
                   <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", fontWeight: 700 }}>Members:</Typography>
-                  {request.members.map((m, i) => (
-                    <Typography key={i} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.78rem", ml: 2 }}>• {m.name} ({m.age} yrs)</Typography>
-                  ))}
+                  {request.members.map((m, i) => (<Typography key={i} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.78rem", ml: 2 }}>• {m.name} ({m.age} yrs)</Typography>))}
                 </>
               )}
               {request?.pendingMembers?.length > 0 && (
                 <>
                   <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.8rem", fontWeight: 700, color: "red" }}>Pending Members:</Typography>
-                  {request?.pendingMembers?.map((m, i) => (
-                    <Typography key={i} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.78rem", ml: 2 }}>• {m.name} ({m.age} yrs)</Typography>
-                  ))}
+                  {request?.pendingMembers?.map((m, i) => (<Typography key={i} sx={{ fontFamily: TOKENS.bodyFont, fontSize: "0.78rem", ml: 2 }}>• {m.name} ({m.age} yrs)</Typography>))}
                 </>
               )}
             </Stack>
@@ -376,36 +360,29 @@ export default function RideDetailsModal({
   ride, requests = [], isCurrentRide, setPendingMembers, showEdit, user, showDelete, isOffer, isAccepted,
   onEdit, onDelete, onClose, onRequestUpdated, onApprove = () => { }, onReject = () => { },
   approveLoading, rejectLoading, viewerIsAcceptedPassenger,
+  onUnmatchMatchedRide,   /* ★ NEW */
 }) {
   const theme = useTheme();
   const isXs = useMediaQuery(theme.breakpoints.down("sm"));
   const isMd = useMediaQuery(theme.breakpoints.up("md"));
 
-  const isRideFinished = ride?.travelStatus === "Completed" || ride?.travelStatus === "Cancelled" || ride?.travelStatus === "Expired";
+  const isRideFinished = ["Started", "Completed", "Cancelled", "Expired"].includes(ride?.travelStatus);
   const pendingMember = requests.flatMap((item) => item?.pendingMembers || []);
 
-  // ★ TC-1 — public vs private route
-  const isOwner =
-    String(ride?.createdBy?._id || ride?.createdBy || "") ===
-    String(user?.id || user?._id || "");
+  const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
+  const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
+  const hasProposal = Boolean(ride?.helpProposalId);
   const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
 
-  const displayFrom = canSeePrivate
-    ? ride?.from
-    : ride?.fromPublic || derivePublicLocationLabel(ride?.from);
-  const displayTo = canSeePrivate
-    ? ride?.destination
-    : ride?.destinationPublic || derivePublicLocationLabel(ride?.destination);
+  const displayFrom = canSeePrivate ? ride?.from : ride?.fromPublic || derivePublicLocationLabel(ride?.from);
+  const displayTo = canSeePrivate ? ride?.destination : ride?.destinationPublic || derivePublicLocationLabel(ride?.destination);
 
-  // ★ TC-11 — MM/DD/YYYY + 12h time
   const dateLabel = formatDate(ride?.startTime) || "—";
   const startDayjs = dayjs(ride?.startTime);
   const timeLabel = startDayjs.isValid() ? startDayjs.format("h:mm A") : "—";
 
   const stamp = statusStamp[ride?.status];
   const TravelIcon = travelIcons[ride?.modeOfTravel] || DirectionsCarIcon;
-  const GenderIcon = genderIcon[ride?.genderPreference] || Diversity3Icon;
-  const TravellerTypeIcon = travellerTypeIcons[ride?.travellerType] || ExploreIcon;
   const pendingCount = requests.filter((r) => r?.status?.toUpperCase() === "PENDING").length;
 
   return (
@@ -420,142 +397,29 @@ export default function RideDetailsModal({
           <Typography sx={{ fontFamily: TOKENS.bodyFont, fontSize: { xs: "0.65rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(250,246,236,0.7)" }}>Ride Pass</Typography>
         </Stack>
 
-
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: { xs: 1, sm: 2, md: 3 },
-            py: 1.5,
-            width: "100%",
-          }}
-        >
-          {/* FROM DESTINATION */}
-          <Box
-            sx={{
-              flex: "1 1 35%",
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: { xs: "0.62rem", sm: "0.7rem" },
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                color: "rgba(255,255,255,0.65)",
-                mb: 0.5,
-              }}
-            >
-              FROM
-            </Typography>
-
-            <Typography
-              sx={{
-                fontFamily: TOKENS.bodyFont,
-                fontWeight: 700,
-                fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
-                color: "#FFFFFF",
-                lineHeight: 1.4,
-                textAlign: "left",
-                overflowWrap: "anywhere",
-                minWidth: 0,
-              }}
-            >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: { xs: 1, sm: 2, md: 3 }, py: 1.5, width: "100%" }}>
+          <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+            <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>FROM</Typography>
+            <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "left", overflowWrap: "anywhere", minWidth: 0 }}>
               {displayFrom || "—"}
             </Typography>
           </Box>
 
-          {/* JOURNEY CONNECTOR */}
-          <Box
-            sx={{
-              flex: "1 1 30%",
-              minWidth: 45,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              pt: 1.5,
-            }}
-          >
-            <Box
-              sx={{
-                flex: 1,
-                borderTop: "2px dashed rgba(255,255,255,0.4)",
-              }}
-            />
-
-            <Box
-              sx={{
-                width: { xs: 34, sm: 40 },
-                height: { xs: 34, sm: 40 },
-                mx: 0.5,
-                borderRadius: "50%",
-                backgroundColor: "rgba(255,255,255,0.13)",
-                border: "1px solid rgba(255,255,255,0.25)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <TravelIcon
-                sx={{
-                  fontSize: { xs: 19, sm: 23 },
-                  color: "#FFFFFF",
-                }}
-              />
+          <Box sx={{ flex: "1 1 30%", minWidth: 45, display: "flex", alignItems: "center", justifyContent: "center", pt: 1.5 }}>
+            <Box sx={{ flex: 1, borderTop: "2px dashed rgba(255,255,255,0.4)" }} />
+            <Box sx={{ width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 }, mx: 0.5, borderRadius: "50%", backgroundColor: "rgba(255,255,255,0.13)", border: "1px solid rgba(255,255,255,0.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <TravelIcon sx={{ fontSize: { xs: 19, sm: 23 }, color: "#FFFFFF" }} />
             </Box>
-
-            <Box
-              sx={{
-                flex: 1,
-                borderTop: "2px dashed rgba(255,255,255,0.4)",
-              }}
-            />
+            <Box sx={{ flex: 1, borderTop: "2px dashed rgba(255,255,255,0.4)" }} />
           </Box>
 
-          {/* TO DESTINATION */}
-          <Box
-            sx={{
-              flex: "1 1 35%",
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-end",
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: { xs: "0.62rem", sm: "0.7rem" },
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                color: "rgba(255,255,255,0.65)",
-                mb: 0.5,
-              }}
-            >
-              TO
-            </Typography>
-
-            <Typography
-              sx={{
-                fontFamily: TOKENS.bodyFont,
-                fontWeight: 700,
-                fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
-                color: "#FFFFFF",
-                lineHeight: 1.4,
-                textAlign: "right",
-                overflowWrap: "anywhere",
-                minWidth: 0,
-              }}
-            >
+          <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+            <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>TO</Typography>
+            <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>
               {displayTo || "—"}
             </Typography>
           </Box>
         </Box>
-
 
         {stamp && (
           <Chip label={stamp?.label} size="small" sx={{ position: "absolute", right: { xs: 14, sm: 20 }, bottom: { xs: -12, sm: -14 }, bgcolor: stamp?.bg, color: stamp?.color, fontFamily: TOKENS.monoFont, fontWeight: 700, fontSize: "0.68rem", letterSpacing: "0.05em", border: `1.5px solid ${stamp?.color}`, transform: "rotate(-4deg)", boxShadow: "0 2px 6px rgba(0,0,0,0.15)" }} />
@@ -633,21 +497,6 @@ export default function RideDetailsModal({
           )}
         </Box>
 
-        {/* {console.log("Request ==> ", requests)} */}
-        {/* 
-        {isOffer &&
-          requests?.map((res, index) => (
-            <Box key={res?._id || index} sx={{ width: "100%", mt: 2, mb: 2 }}>
-              <Field
-                icon={PhoneIcon}
-                label="Contact / Notes"
-                value={res?.phone || ""}
-                span
-              />
-            </Box>
-          ))} */}
-
-        {/* ★ TC-1: notes are fine to show publicly (no phone numbers enforced already) */}
         {ride?.notes != null && isOffer && ride.notes !== "" && (
           <Box sx={{ width: "100%", mt: 2, mb: 2 }}>
             <Field icon={PhoneIcon} label="Contact / Notes" value={ride.notes} span />
@@ -660,7 +509,6 @@ export default function RideDetailsModal({
           </Box>
         )}
 
-        {/* ★ TC-1: exact pickup only for owner / accepted passenger */}
         {canSeePrivate && ride?.exactPickup && (
           <Box sx={{ width: "100%", mt: 2 }}>
             <Field icon={PhoneIcon} label="Exact pickup address (private)" value={ride.exactPickup} span />
@@ -668,35 +516,46 @@ export default function RideDetailsModal({
         )}
       </DialogContent>
 
+      {/* ★ NEW footer — Edit, Un-match, Cancel (owner or helper), all hidden after start */}
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, px: { xs: 2.5, sm: 4 }, py: { xs: 2, sm: 2.5 }, borderTop: `1px solid ${TOKENS.line}` }}>
-        {(!pendingMember || pendingMember.length === 0) &&
-          showEdit &&
-          ride?.travelStatus !== "Started" &&
-          ride?.travelStatus !== "Completed" &&
-          ride?.travelStatus !== "Cancelled" &&
-          ride?.travelStatus !== "Expired" &&
-          !requests.some((r) => ["ACCEPTED", "APPROVED", "AUTO_REJECTED"].includes(r.status?.toUpperCase())) &&
-          (ride?.createdBy?._id === user?.id || (typeof ride?.createdBy === "string" && ride?.createdBy === user?.id)) && (
-            <Button onClick={() => onEdit(ride)} startIcon={<EditIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
-              sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.ink, border: `1.5px solid ${TOKENS.ink}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.ink, color: TOKENS.paper } }}>
-              Edit ride
-            </Button>
-          )}
+        {(() => {
+          const canCancelWhole = !isRideFinished && (isOwner || (hasProposal && isHelper));
+          const canUnmatch = !isRideFinished && hasProposal && (isOwner || isHelper);
+          return (
+            <>
+              {(!pendingMember || pendingMember.length === 0) &&
+                showEdit &&
+                !isRideFinished &&
+                !requests.some((r) => ["ACCEPTED", "APPROVED", "AUTO_REJECTED"].includes(r.status?.toUpperCase())) &&
+                isOwner && (
+                  <Button onClick={() => onEdit(ride)} startIcon={<EditIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
+                    sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.ink, border: `1.5px solid ${TOKENS.ink}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.ink, color: TOKENS.paper } }}>
+                    Edit ride
+                  </Button>
+                )}
 
-        {showDelete &&
-          ride?.travelStatus !== "Started" &&
-          ride?.travelStatus !== "Expired" &&
-          (ride?.createdBy?._id === user?.id || (typeof ride?.createdBy === "string" && ride?.createdBy === user?.id)) && (
-            <Button onClick={() => onDelete(ride)} startIcon={<DeleteIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
-              sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.red, border: `1.5px solid ${TOKENS.red}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.red, color: "#fff" } }}>
-              Cancel Ride
-            </Button>
-          )}
-        <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />
-        <Button onClick={onClose} size={isMd ? "medium" : "small"}
-          sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: "text.secondary", border: `1.5px solid ${TOKENS.line}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.paperDim } }}>
-          Close
-        </Button>
+              {canUnmatch && (
+                <Button onClick={() => onUnmatchMatchedRide?.(ride)} startIcon={<CancelIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
+                  sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.accent, border: `1.5px solid ${TOKENS.accent}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.accent, color: "#fff" } }}>
+                  Un-match
+                </Button>
+              )}
+
+              {canCancelWhole && (
+                <Button onClick={() => onDelete(ride)} startIcon={<DeleteIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
+                  sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.red, border: `1.5px solid ${TOKENS.red}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.red, color: "#fff" } }}>
+                  {hasProposal ? "Cancel matched ride" : "Cancel Ride"}
+                </Button>
+              )}
+
+              <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />
+              <Button onClick={onClose} size={isMd ? "medium" : "small"}
+                sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: "text.secondary", border: `1.5px solid ${TOKENS.line}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.paperDim } }}>
+                Close
+              </Button>
+            </>
+          );
+        })()}
       </Box>
     </Dialog>
   );

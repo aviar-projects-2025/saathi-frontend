@@ -249,6 +249,7 @@ function RideCard({
   notificationRide, setNotificationRide,
   onApprove, onReject, onRequestUpdated, approveLoading, rejectLoading,
   onTravelAction, actionLoading, myRequests,
+  onUnmatchMatchedRide,   /* ★ NEW */
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const navigate = useNavigate();
@@ -400,6 +401,7 @@ function RideCard({
           requests={rideRequests} onApprove={onApprove} onReject={onReject}
           onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
           viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
+          onUnmatchMatchedRide={onUnmatchMatchedRide}   /* ★ NEW */
         />
       )}
     </>
@@ -685,6 +687,25 @@ const MyRides = () => {
     }
   };
 
+  /* ★ NEW — release a matched 1:1 ride (either party) */
+  const handleUnmatchMatched = async (ride) => {
+    const proposalId = ride?.helpProposalId;
+    if (!proposalId) {
+      toast.error("Cannot find the matched proposal for this ride.", toasts);
+      return;
+    }
+    try {
+      setActionLoading(idOf(ride));
+      await axios.patch(`${Api}/help-proposals/${proposalId}/unmatch`, {}, authConfig());
+      toast.success("You released this match. The request is open again.", toasts);
+      await Promise.all([refreshCategory(active.key), fetchAllRequests(), fetchRideCounts()]);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Unable to un-match this ride.", toasts);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleEdit = async (updated) => {
     const id = idOf(updated);
     if (id) {
@@ -770,7 +791,8 @@ const MyRides = () => {
     const REFRESH_TYPES = new Set([
       "new_request", "request_accepted", "request_rejected", "request_cancelled",
       "ride_request_update", "ride_started", "ride_completed", "ride_updated",
-      "ride_status", "ride_cancelled", "help_proposal_received", "help_proposal_accepted", "help_proposal_rejected",
+      "ride_status", "ride_cancelled", "help_proposal_received", "help_proposal_accepted",
+      "help_proposal_rejected", "help_proposal_unmatched",
     ]);
     const onSocketNotification = (payload) => {
       const t = payload?.type;
@@ -864,9 +886,7 @@ const MyRides = () => {
 
       // Requests other people sent to MY offered ride
       const receivedForThisRide = allRequests.filter(
-        (req) =>
-          req?.__direction === "received" &&
-          String(getRefId(req?.rideId) || "") === String(idOf(ride))
+        (req) => req?.__direction === "received" && String(getRefId(req?.rideId) || "") === String(idOf(ride))
       );
 
       // The request I sent to someone else's ride
@@ -874,8 +894,7 @@ const MyRides = () => {
         allRequests.find(
           (req) =>
             String(getRefId(req?.rideId) || "") === String(idOf(ride)) &&
-            (req?.__direction === "sent" ||
-              String(getRefId(req?.requestedBy) || "") === String(currentUserId || ""))
+            (req?.__direction === "sent" || String(getRefId(req?.requestedBy) || "") === String(currentUserId || ""))
         ) || null;
 
       const role = roleOf(ride, currentUserId, allRequests);
@@ -916,6 +935,7 @@ const MyRides = () => {
           onApprove={handleApprove} onReject={handleReject} onRequestUpdated={handleRequestUpdated}
           approveLoading={approveLoading} rejectLoading={rejectLoading}
           onTravelAction={handleTravelAction} actionLoading={actionLoading}
+          onUnmatchMatchedRide={handleUnmatchMatched}   /* ★ NEW */
         />
       );
     });
@@ -1077,7 +1097,6 @@ const MyRides = () => {
           setChatModalOpen(true);
         }}
       />
-
     </Box>
   );
 };
