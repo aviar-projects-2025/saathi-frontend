@@ -82,6 +82,7 @@ const isPendingRequest = (r) => {
   return String(r?.status || "").toUpperCase() === "PENDING";
 };
 
+// Totals of approved / rejected / pending across all requests on a ride.
 const requestStats = (reqs = []) =>
   reqs.reduce(
     (acc, r) => {
@@ -117,7 +118,6 @@ const statusLabelOf = (ride, { pendingCount = 0, requestCount = 0, myRequest = n
       if (s === "ACCEPTED" || s === "APPROVED") return "Your request approved";
       if (s === "REJECTED" || s === "AUTO_REJECTED") return "Your request rejected";
       if (s === "CANCELLED") return "Your request cancelled";
-      if (Number(myRequest.pendingReqSeats || 0) > 0) return "Request pending";
       return "Request pending";
     }
     return "Request sent";
@@ -284,6 +284,7 @@ function RideCard({
   if (isCompleted || isCancelled) {
     footerText = isCompleted ? "This ride is complete" : "This ride was cancelled";
   } else if (!isOffer) {
+    // ── I am the passenger / I need a ride ──
     if (matched) {
       footerText = <>Driver: {strong(personName(ride.actualDriver))}</>;
     } else if (ride?.kind === "request") {
@@ -291,23 +292,36 @@ function RideCard({
         ? <>{strong(`${offersCount} offer${offersCount > 1 ? "s" : ""}`)} to help you</>
         : "No offers yet · we’ll notify you";
     } else if (myRequest) {
+      // I sent a request on someone else's offered ride → show Approved / Rejected / Pending
       const s = String(myRequest.status || "").toUpperCase();
-      const statusText =
-        s === "ACCEPTED" || s === "APPROVED" ? "approved"
-          : s === "REJECTED" || s === "AUTO_REJECTED" ? "rejected"
-            : s === "CANCELLED" ? "cancelled"
-              : "pending";
-      footerText = <>Driver: {strong(personName(ride.createdBy))} · request {strong(statusText)}</>;
+      const isOk = s === "ACCEPTED" || s === "APPROVED";
+      const isNo = s === "REJECTED" || s === "AUTO_REJECTED";
+      const isCancelledReq = s === "CANCELLED";
+      const statusText = isOk ? "Approved" : isNo ? "Rejected" : isCancelledReq ? "Cancelled" : "Pending";
+      const statusColor = isOk ? "#2D6A4F" : isNo ? "#9B2226" : isCancelledReq ? "#757575" : "#C65B00";
+      footerText = (
+        <>
+          Driver: {strong(personName(ride.createdBy))} · request{" "}
+          <b style={{ color: statusColor }}>{statusText}</b>
+        </>
+      );
     } else {
       footerText = "Request sent";
     }
   } else {
+    // ── I am the driver / I offered a ride ──
     if (matched) {
       footerText = <>Passenger: {strong(personName(ride.createdBy))}</>;
     } else {
-      footerText = pendingCount > 0
-        ? <>{strong(`${pendingCount} new request${pendingCount > 1 ? "s" : ""}`)} waiting for you</>
-        : rideRequests.length > 0 ? "All requests handled" : "No requests yet";
+      footerText = rideRequests.length > 0 && stats ? (
+        <>
+          <b style={{ color: "#2D6A4F" }}>{stats.approved} Approved</b>
+          {" · "}
+          <b style={{ color: "#9B2226" }}>{stats.rejected} Rejected</b>
+          {" · "}
+          <b style={{ color: "#C65B00" }}>{stats.pending} Pending</b>
+        </>
+      ) : "No requests yet";
     }
   }
 
@@ -374,7 +388,7 @@ function RideCard({
             </Button>
           </Stack>
         </Box>
-      </Box >
+      </Box>
 
       {detailsOpen && (
         <RideDetailsModal
@@ -573,6 +587,7 @@ const MyRides = () => {
         { status: "ACCEPTED" },
         authConfig()
       );
+      // Optimistic update: move pending seats to approved so the card updates immediately
       setAllRequests((prev) =>
         prev.map((r) =>
           r._id === requestId
@@ -657,7 +672,7 @@ const MyRides = () => {
         toast.success("Ride completed", toasts);
         setConfirmRide(null);
         await Promise.all([refreshCategory("current"), refreshCategory("history"), fetchRideCounts()]);
-        // ★ Rating check AFTER the ride is in history + fresh server state
+        // Rating check AFTER the ride is in history + fresh server state
         try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
         triggerRatingCheck();
       } else {
@@ -762,7 +777,7 @@ const MyRides = () => {
       if (!t || !REFRESH_TYPES.has(t)) return;
       refreshAllCategories();
 
-      // ★ Rating prompt on completion — for the passenger/driver who did NOT press the button
+      // Rating prompt on completion, for the user who did NOT press the button
       if (t === "ride_completed" || t === "ride_status") {
         try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
         triggerRatingCheck?.();
@@ -820,15 +835,11 @@ const MyRides = () => {
     return () => observer.disconnect();
   }, [active.key, activeData.loading, activeData.hasMore, activeData.rides.length]);
 
-  // ★ When a completed ride appears in history, re-check pending ratings once per ride
+  // When a completed ride appears in history, re-check pending ratings once per ride
   const ratingCheckedForRideIds = useRef(new Set());
   useEffect(() => {
-    const completed = (data.history.rides || []).filter(
-      (r) => r?.travelStatus === "Completed"
-    );
-    const unChecked = completed.find(
-      (r) => !ratingCheckedForRideIds.current.has(idOf(r))
-    );
+    const completed = (data.history.rides || []).filter((r) => r?.travelStatus === "Completed");
+    const unChecked = completed.find((r) => !ratingCheckedForRideIds.current.has(idOf(r)));
     if (unChecked) {
       ratingCheckedForRideIds.current.add(idOf(unChecked));
       try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
@@ -851,12 +862,14 @@ const MyRides = () => {
       const completed = ride?.travelStatus === "Completed";
       const cancelled = ride?.travelStatus === "Cancelled";
 
+      // Requests other people sent to MY offered ride
       const receivedForThisRide = allRequests.filter(
         (req) =>
           req?.__direction === "received" &&
           String(getRefId(req?.rideId) || "") === String(idOf(ride))
       );
 
+      // The request I sent to someone else's ride
       const myRequest =
         allRequests.find(
           (req) =>
@@ -972,10 +985,10 @@ const MyRides = () => {
                           </Typography>
                           <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
                             <Typography sx={{ fontSize: "0.85rem", color: "#666" }}>
-                              ${offer.costPerSeat} × {reqRide.passengers || 1} seats
+                              ₹{offer.costPerSeat} × {reqRide.passengers || 1} seat(s)
                             </Typography>
                             <Typography sx={{ fontSize: "1rem", fontWeight: 800, color: BRAND }}>
-                              Total: ${(Number(offer.costPerSeat) * Number(reqRide.passengers || 1)).toFixed(2)}
+                              Total: ₹{(Number(offer.costPerSeat) * Number(reqRide.passengers || 1)).toFixed(2)}
                             </Typography>
                           </Stack>
                         </Box>

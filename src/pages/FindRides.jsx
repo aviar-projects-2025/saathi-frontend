@@ -202,43 +202,43 @@ const matchesFilters = (ride, filters, searchFrom, searchDestination, userLocati
 };
 
 /* ─────────── Welcome Banner Component ─────────── */
+// Responsive tokens
+// xs: 0+ (phones)   sm: 600+ (large phones / tablets)
+// md: 900+ (laptops)   lg: 1200+ (desktops)
+const FS = {
+  heading: { xs: 16, sm: 18, md: 20, lg: 22 },
+  intro: { xs: 12.5, sm: 13.5, md: 14, lg: 14.5 },
+  section: { xs: 13, sm: 14, md: 15 },
+  featureTitle: { xs: 13, sm: 13.5, md: 14 },
+  featureDesc: { xs: 12, sm: 12.5, md: 13 },
+  icon: { xs: 20, sm: 22, md: 24 },
+  btn: { xs: 13, sm: 13.5, md: 14 },
+};
 
-function WelcomeBanner({
+const WELCOME_FEATURES = [
+  { icon: "🚗", title: "Post a Ride", description: "Offer available seats when you're driving somewhere." },
+  { icon: "🔍", title: "Find a Ride", description: "Discover rides shared by other community members." },
+  { icon: "👥", title: "Invite Friends", description: "Share your referral link with people you trust." },
+];
+
+const WelcomeBanner = ({
   firstName,
   onPostRide,
   onFindRide,
   onDismiss,
   postDisabled = false,
-}) {
+}) => {
   const pillBtn = {
     textTransform: "none",
     fontWeight: 700,
-    fontSize: { xs: 13, sm: 13.5 },
-    minHeight: 42,
+    fontSize: FS.btn,
+    minHeight: { xs: 44, sm: 42 },
     px: { xs: 2, sm: 2.5 },
     borderRadius: 999,
     width: { xs: "100%", sm: "auto" },
     minWidth: { sm: 155 },
     whiteSpace: "nowrap",
   };
-
-  const features = [
-    {
-      icon: "🚗",
-      title: "Post a Ride",
-      description: "Offer available seats when you're driving somewhere.",
-    },
-    {
-      icon: "🔍",
-      title: "Find a Ride",
-      description: "Discover rides shared by other community members.",
-    },
-    {
-      icon: "👥",
-      title: "Invite Friends",
-      description: "Share your referral link with people you trust.",
-    },
-  ];
 
   return (
     <Paper
@@ -250,12 +250,10 @@ function WelcomeBanner({
         mb: { xs: 2, sm: 2.5 },
         borderRadius: { xs: 2.5, sm: 3 },
         overflow: "hidden",
-        background:
-          "linear-gradient(120deg, #FFF8EF 0%, #FFE8CC 55%, #FFD39B 100%)",
+        background: "linear-gradient(120deg, #FFF8EF 0%, #FFE8CC 55%, #FFD39B 100%)",
         border: "1px solid #FFCC80",
       }}
     >
-      {/* Dismiss Button */}
       <IconButton
         aria-label="Dismiss welcome banner"
         onClick={onDismiss}
@@ -264,33 +262,32 @@ function WelcomeBanner({
           position: "absolute",
           top: { xs: 8, sm: 12 },
           right: { xs: 8, sm: 12 },
-          width: 34,
-          height: 34,
+          width: { xs: 32, sm: 34 },
+          height: { xs: 32, sm: 34 },
           color: "#8B4513",
           bgcolor: "rgba(255,255,255,0.65)",
           zIndex: 2,
-          "&:hover": {
-            bgcolor: "#fff",
-          },
+          "&:hover": { bgcolor: "#fff" },
         }}
       >
-        <CloseIcon sx={{ fontSize: 19 }} />
+        <CloseIcon sx={{ fontSize: { xs: 18, sm: 19 } }} />
       </IconButton>
 
       <Box
         sx={{
           p: { xs: 2, sm: 2.5, md: 3 },
-          pr: { xs: 5.5, sm: 6, md: 7 },
+          pr: { xs: 5.5, sm: 6, md: 7 }, // keep text clear of the dismiss button
+          boxSizing: "border-box",
         }}
       >
-        {/* Welcome Heading */}
-        <Box sx={{ mb: 1.5 }}>
+        <Box sx={{ mb: { xs: 1, sm: 1.5 } }}>
           <Typography
+            component="h2"
             sx={{
-              fontSize: { xs: 17, sm: 19, md: 21 },
+              fontSize: FS.heading,
               fontWeight: 800,
               color: "#8B4513",
-              lineHeight: 1.4,
+              lineHeight: 1.35,
               overflowWrap: "anywhere",
             }}
           >
@@ -299,94 +296,55 @@ function WelcomeBanner({
 
           <Typography
             sx={{
-              fontSize: { xs: 12.5, sm: 13.5 },
+              fontSize: FS.intro,
               color: "#6D4C41",
-              lineHeight: 1.7,
+              lineHeight: { xs: 1.6, sm: 1.7 },
               mt: 0.75,
               maxWidth: 750,
             }}
           >
-            Saathi is a trusted community rideshare app built exclusively
-            for our Indian community in the US. Join through a personal
-            invitation from someone you trust and travel together safely.
+            Saathi is a trusted community rideshare app built exclusively for our
+            Indian community in the US. Join through a personal invitation from
+            someone you trust and travel together safely.
           </Typography>
         </Box>
 
-        <Divider
-          sx={{
-            borderColor: "rgba(139,69,19,0.15)",
-            my: { xs: 1.5, sm: 2 },
-          }}
-        />
+        <Divider sx={{ borderColor: "rgba(139,69,19,0.15)", my: { xs: 1.5, sm: 2 } }} />
 
-        {/* Features Heading */}
-        <Typography
-          sx={{
-            fontSize: { xs: 13, sm: 14 },
-            fontWeight: 800,
-            color: "#5D4037",
-            mb: 1.5,
-          }}
-        >
+        <Typography sx={{ fontSize: FS.section, fontWeight: 800, color: "#5D4037", mb: { xs: 1, sm: 1.5 } }}>
           Here's what you can do:
         </Typography>
 
-        {/* Feature List */}
         <Box
           sx={{
-            display: "flex",
-            flexDirection: { xs: "column", sm: "row" },
-            flexWrap: { xs: "nowrap", sm: "wrap" },
-            justifyContent: { xs: "center", sm: "space-between" },
-            alignItems: { xs: "center", sm: "stretch" },
-            gap: { xs: 1.25, sm: 1.5 },
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fit, minmax(180px, 1fr))" },
+            gap: { xs: 1, sm: 1.5 },
             mb: { xs: 2, sm: 2.5 },
           }}
         >
-          {features.map((item) => (
+          {WELCOME_FEATURES.map((item) => (
             <Box
               key={item.title}
               sx={{
                 display: "flex",
                 alignItems: "flex-start",
-                justifyContent: { xs: "center", sm: "flex-start" },
-                gap: 1.2,
+                gap: { xs: 1, sm: 1.25 },
                 minWidth: 0,
-                width: { xs: "fit-content", sm: "calc(33.333% - 12px)" },
-                p: { xs: 1, sm: 1.25 },
+                p: { xs: 1.25, sm: 1.5 },
                 borderRadius: 2,
                 bgcolor: "rgba(255,255,255,0.45)",
               }}
             >
-              <Typography
-                sx={{
-                  fontSize: 20,
-                  lineHeight: 1.3,
-                  flexShrink: 0,
-                }}
-              >
+              <Typography sx={{ fontSize: FS.icon, lineHeight: 1.3, flexShrink: 0 }}>
                 {item.icon}
               </Typography>
-
               <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  sx={{
-                    fontSize: { xs: 12.5, sm: 13 },
-                    fontWeight: 800,
-                    color: "#8B4513",
-                    mb: 0.25,
-                  }}
-                >
+                <Typography sx={{ fontSize: FS.featureTitle, fontWeight: 800, color: "#8B4513", mb: 0.25 }}>
                   {item.title}
                 </Typography>
-
                 <Typography
-                  sx={{
-                    fontSize: { xs: 11.5, sm: 12 },
-                    color: "#5D4037",
-                    lineHeight: 1.5,
-                    overflowWrap: "anywhere",
-                  }}
+                  sx={{ fontSize: FS.featureDesc, color: "#5D4037", lineHeight: 1.5, overflowWrap: "anywhere" }}
                 >
                   {item.description}
                 </Typography>
@@ -395,14 +353,14 @@ function WelcomeBanner({
           ))}
         </Box>
 
-        {/* Action Buttons */}
         <Box
           sx={{
             display: "flex",
             flexDirection: { xs: "column", sm: "row" },
-            gap: 1.25,
-            alignItems: "center",
-            justifyContent: { xs: "center", sm: "flex-start" },
+            flexWrap: "wrap",
+            alignItems: { xs: "stretch", sm: "center" },
+            justifyContent: "flex-start",
+            gap: { xs: 1, sm: 1.25 },
             width: "100%",
           }}
         >
@@ -410,23 +368,14 @@ function WelcomeBanner({
             variant="contained"
             onClick={onPostRide}
             disabled={postDisabled}
-            title={
-              postDisabled
-                ? "Complete your profile to post a ride"
-                : ""
-            }
+            title={postDisabled ? "Complete your profile to post a ride" : ""}
             sx={{
               ...pillBtn,
               bgcolor: RUST,
               color: "#fff",
               boxShadow: "0 2px 8px rgba(200,63,8,0.2)",
-              "&:hover": {
-                bgcolor: RUST_DARK,
-              },
-              "&.Mui-disabled": {
-                bgcolor: "#D6A28A",
-                color: "#fff",
-              },
+              "&:hover": { bgcolor: RUST_DARK },
+              "&.Mui-disabled": { bgcolor: "#D6A28A", color: "#fff" },
             }}
           >
             Post your first ride →
@@ -440,10 +389,7 @@ function WelcomeBanner({
               color: RUST,
               borderColor: RUST,
               bgcolor: "rgba(255,255,255,0.65)",
-              "&:hover": {
-                bgcolor: "#fff",
-                borderColor: RUST_DARK,
-              },
+              "&:hover": { bgcolor: "#fff", borderColor: RUST_DARK },
             }}
           >
             Find a ride →
@@ -452,9 +398,9 @@ function WelcomeBanner({
       </Box>
     </Paper>
   );
-}
+};
 
-
+/* ─────────── Main page ─────────── */
 export default function FindRides() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -477,6 +423,7 @@ export default function FindRides() {
   const [searchFromLocation, setSearchFromLocation] = useState("");
   const [searchDestination, setSearchDestination] = useState("");
 
+  // draft and applied always move together (filters apply instantly)
   const [draftFilters, setDraftFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
 
@@ -584,15 +531,6 @@ export default function FindRides() {
     localStorage.setItem(WELCOME_BANNER_DISMISS_KEY, "true");
   };
 
-  const handleWelcomePostRide = () => {
-    handleDismissWelcomeBanner();
-    tryOpenOfferRide();
-  };
-
-  const handleWelcomeFindRide = () => {
-    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   const isProfileComplete = Number.isFinite(completion) && completion === 100;
 
   const tryOpenOfferRide = () => {
@@ -601,6 +539,15 @@ export default function FindRides() {
       return;
     }
     setOpen(true);
+  };
+
+  const handleWelcomePostRide = () => {
+    handleDismissWelcomeBanner();
+    tryOpenOfferRide();
+  };
+
+  const handleWelcomeFindRide = () => {
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   /* ─────────── Location ─────────── */
@@ -733,85 +680,35 @@ export default function FindRides() {
     return () => window.removeEventListener("scroll", onWindowScroll);
   }, []);
 
-  const updateFilterAndApply = (key, value) => {
-    setDraftFilters((prev) => {
-      const next = { ...prev, [key]: value };
-      setAppliedFilters(next);
-      return next;
-    });
+  // FIX: set both states from one computed value (no setState inside an updater)
+  const applyFilters = (next) => {
+    setDraftFilters(next);
+    setAppliedFilters(next);
   };
 
-  const clearFilters = () => {
-    setDraftFilters(emptyFilters);
-    setAppliedFilters(emptyFilters);
+  const updateFilterAndApply = (key, value) => {
+    applyFilters({ ...appliedFilters, [key]: value });
+  };
+
+  const clearFilters = () => applyFilters(emptyFilters);
+
+  // FIX: one helper instead of nine copy-pasted clear handlers
+  const clearKeys = (keys) => () => {
+    const next = { ...appliedFilters };
+    keys.forEach((k) => { next[k] = emptyFilters[k]; });
+    applyFilters(next);
   };
 
   /* Active chips reflect what is actually applied */
   const activeFilters = [
-    appliedFilters.type && {
-      key: "type",
-      label: appliedFilters.type,
-      clear: () => {
-        const next = { ...appliedFilters, type: "" };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.transportMode && {
-      key: "transport",
-      label: appliedFilters.transportMode,
-      clear: () => {
-        const next = { ...appliedFilters, transportMode: "" };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.category && {
-      key: "category",
-      label: appliedFilters.category,
-      clear: () => {
-        const next = { ...appliedFilters, category: "" };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.language && {
-      key: "lang",
-      label: `Lang: ${appliedFilters.language}`,
-      clear: () => {
-        const next = { ...appliedFilters, language: "" };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.freeRidesOnly && {
-      key: "free",
-      label: "Free rides only",
-      clear: () => {
-        const next = { ...appliedFilters, freeRidesOnly: false };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.childFriendly && {
-      key: "child",
-      label: "Child-friendly",
-      clear: () => {
-        const next = { ...appliedFilters, childFriendly: false };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    appliedFilters.womenRidersOnly && {
-      key: "women",
-      label: "Women riders only",
-      clear: () => {
-        const next = { ...appliedFilters, womenRidersOnly: false };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
-    },
-    // ★ TC-11 fix: MM/DD/YYYY via shared formatter (was raw YYYY-MM-DD)
+    appliedFilters.type && { key: "type", label: appliedFilters.type, clear: clearKeys(["type"]) },
+    appliedFilters.transportMode && { key: "transport", label: appliedFilters.transportMode, clear: clearKeys(["transportMode"]) },
+    appliedFilters.category && { key: "category", label: appliedFilters.category, clear: clearKeys(["category"]) },
+    appliedFilters.language && { key: "lang", label: `Lang: ${appliedFilters.language}`, clear: clearKeys(["language"]) },
+    appliedFilters.freeRidesOnly && { key: "free", label: "Free rides only", clear: clearKeys(["freeRidesOnly"]) },
+    appliedFilters.childFriendly && { key: "child", label: "Child-friendly", clear: clearKeys(["childFriendly"]) },
+    appliedFilters.womenRidersOnly && { key: "women", label: "Women riders only", clear: clearKeys(["womenRidersOnly"]) },
+    // ★ TC-11: MM/DD/YYYY via shared formatter
     (appliedFilters.dateFrom || appliedFilters.dateTo) && {
       key: "dates",
       label:
@@ -820,27 +717,20 @@ export default function FindRides() {
           : appliedFilters.dateFrom
             ? `From ${formatDate(appliedFilters.dateFrom)}`
             : `Until ${formatDate(appliedFilters.dateTo)}`,
-      clear: () => {
-        const next = { ...appliedFilters, dateFrom: "", dateTo: "" };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
+      clear: clearKeys(["dateFrom", "dateTo"]),
     },
     appliedFilters.radiusMi != null && {
       key: "radius",
       label: `Within ${appliedFilters.radiusMi} mi`,
-      clear: () => {
-        const next = { ...appliedFilters, radiusMi: null };
-        setAppliedFilters(next);
-        setDraftFilters(next);
-      },
+      clear: clearKeys(["radiusMi"]),
     },
   ].filter(Boolean);
 
   /* ─────────── Sort + filter rides ─────────── */
   const sortedVisibleRides = useMemo(() => {
+    // FIX: argument order now matches matchesFilters' signature
     const filtered = rides.filter((ride) =>
-      matchesFilters(ride, appliedFilters, searchFrom, searchFromLocation, searchDestination, userLocation)
+      matchesFilters(ride, appliedFilters, searchFrom, searchDestination, userLocation)
     );
 
     return [...filtered].sort((a, b) => {
@@ -856,10 +746,13 @@ export default function FindRides() {
       return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rides, userLocation, appliedFilters, searchFrom, searchFromLocation, searchDestination]);
+  }, [rides, userLocation, appliedFilters, searchFrom, searchDestination]);
 
-  /* ─────────── Filter Panel ─────────── */
-  const FilterPanel = () => (
+  /* ─────────── Filter Panel ───────────
+     FIX: this is a render function (called as renderFilterPanel()), NOT a
+     component (<FilterPanel />). A component defined inside another component
+     is re-created each render, which remounts it and drops input focus. */
+  const renderFilterPanel = () => (
     <Paper
       variant="outlined"
       sx={{
@@ -967,15 +860,12 @@ export default function FindRides() {
       >
         {LANGUAGE_OPTIONS.map((lang) => {
           const selected = draftFilters.language === lang;
-
           return (
             <Chip
               key={lang}
               label={lang}
               clickable
-              onClick={() =>
-                updateFilterAndApply("language", selected ? "" : lang)
-              }
+              onClick={() => updateFilterAndApply("language", selected ? "" : lang)}
               sx={pillChipSx(selected)}
             />
           );
@@ -1047,6 +937,17 @@ export default function FindRides() {
     </Paper>
   );
 
+  const dialogButtonSx = {
+    textTransform: "none",
+    borderRadius: 999,
+    px: { xs: 2.5, sm: 3 },
+    fontSize: { xs: 13, sm: 14 },
+    fontWeight: 600,
+    bgcolor: "#FF9933",
+    color: "#fff",
+    "&:hover": { bgcolor: "#FF9933", color: "#fff" },
+  };
+
   /* ─────────── Main render ─────────── */
   return (
     <>
@@ -1096,35 +997,13 @@ export default function FindRides() {
           </Box>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", flexWrap: "wrap", pb: { xs: 2, sm: 3 }, pt: 1, gap: 1.5 }}>
-          <Button
-            variant="contained"
-            onClick={handleCloseProfileGate}
-            sx={{
-              textTransform: "none",
-              borderRadius: 999,
-              px: { xs: 2.5, sm: 3 },
-              fontSize: { xs: 13, sm: 14 },
-              fontWeight: 600,
-              bgcolor: "#FF9933",
-              color: "#fff",
-              "&:hover": { bgcolor: "#FF9933", color: "#fff" },
-            }}
-          >
+          <Button variant="contained" onClick={handleCloseProfileGate} sx={dialogButtonSx}>
             Not now
           </Button>
           <Button
             variant="contained"
             onClick={() => navigate("/user-profile", { state: { openEditProfile: true } })}
-            sx={{
-              textTransform: "none",
-              borderRadius: 999,
-              px: { xs: 2.5, sm: 3 },
-              fontSize: { xs: 13, sm: 14 },
-              fontWeight: 600,
-              bgcolor: "#FF9933",
-              color: "#fff",
-              "&:hover": { bgcolor: "#FF9933", color: "#fff" },
-            }}
+            sx={dialogButtonSx}
           >
             Update profile
           </Button>
@@ -1146,11 +1025,7 @@ export default function FindRides() {
           overflowX: "clip",
         }}
       >
-        <Container maxWidth="lg"
-          sx={{
-            px: { xs: 1.2, sm: 1 },
-            py: { xs: 1.2, sm: 1 }
-          }}>
+        <Container maxWidth="lg" sx={{ px: { xs: 1.2, sm: 1 }, py: { xs: 1.2, sm: 1 } }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: { xs: 1.5, sm: 2 } }}>
             <Typography
               component="h1"
@@ -1189,10 +1064,10 @@ export default function FindRides() {
             }}
           >
             {isDesktop ? (
-              <FilterPanel />
+              renderFilterPanel()
             ) : (
               <Collapse in={filtersOpen} timeout="auto">
-                <FilterPanel />
+                {renderFilterPanel()}
               </Collapse>
             )}
 
@@ -1347,16 +1222,10 @@ export default function FindRides() {
                               label={r.label}
                               clickable
                               onClick={() => updateFilterAndApply("radiusMi", r.value)}
-                              sx={{
-                                borderRadius: 999,
+                              sx={pillChipSx(isActive, {
                                 fontWeight: 700,
-                                fontSize: { xs: 11.5, sm: 12 },
                                 height: { xs: 28, sm: 30 },
-                                bgcolor: isActive ? RUST : "#fff",
-                                color: isActive ? "#fff" : "#333",
-                                border: `1px solid ${isActive ? RUST : "#ddd"}`,
-                                "&:hover": { bgcolor: isActive ? RUST : "#f8f8f8" },
-                              }}
+                              })}
                             />
                           );
                         })}

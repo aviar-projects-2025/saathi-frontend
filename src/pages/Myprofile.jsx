@@ -371,7 +371,7 @@ const MyProfileSettings = () => {
               </Box>
             </Row>
 
-            <Divider sx={{ borderColor: BORDER }} />
+            {/* <Divider sx={{ borderColor: BORDER }} /> */}
 
             {/* Email Row */}
             {/* <Row sx={{ py: 1.5 }}>

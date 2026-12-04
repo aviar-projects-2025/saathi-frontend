@@ -174,6 +174,7 @@ export default function CreatePostModal({
   // ★ TC-12 — resolved placeholders for the current room
   const placeholders = ROOM_PLACEHOLDERS[room] || GENERIC_PLACEHOLDER;
 
+
   const BAD_WORDS = [
     // General profanity
     "ass", "asshole", "arse", "arsehole", "bastard",
@@ -256,15 +257,13 @@ export default function CreatePostModal({
     phoneNumber: false,
   };
 
-  // 1. ESCAPE REGEX SPECIAL CHARACTERS
-  // ==================================
 
-  const escapeRegex = (word) =>
+  // 1. ESCAPE REGEX SPECIAL CHARACTERS
+  const escapeRegex = (word = "") =>
     word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  // 2. NORMALIZE TEXT FOR OBFUSCATION
-  // =================================
 
+  // 2. NORMALIZE TEXT
   const normalizeProfanityText = (value = "") => {
     return value
       .toLowerCase()
@@ -275,23 +274,21 @@ export default function CreatePostModal({
       .replace(/[4]/g, "a")
       .replace(/[5$]/g, "s")
       .replace(/[7]/g, "t")
-      .replace(/[^a-z0-9\s]/g, "");
+      .replace(/[^a-z0-9]/g, "");
   };
 
 
   // 3. PROFANITY FILTER
-  // ===================
-
   const sanitizeProfanity = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
 
-    const normalizedBadWords = BAD_WORDS.map(
-      (word) => normalizeProfanityText(word)
+    const normalizedBadWords = new Set(
+      BAD_WORDS.map(normalizeProfanityText)
     );
 
-    // Match complete words and phrases
+    // Remove exact bad words and phrases
     BAD_WORDS.forEach((word) => {
       if (!word) return;
 
@@ -305,26 +302,22 @@ export default function CreatePostModal({
 
     // Detect obfuscated words
     sanitized = sanitized.replace(
-      /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
+      /[a-z0-9@!|$]+(?:[\s._-]+[a-z0-9@!|$]+)*/gi,
       (word) => {
         const normalized = normalizeProfanityText(word);
 
-        return normalizedBadWords.includes(normalized)
-          ? ""
-          : word;
+        return normalizedBadWords.has(normalized) ? "" : word;
       }
     );
 
-    // Clean extra spaces
+    // Preserve spaces and new lines while typing
     return sanitized
       .replace(/[ \t]{2,}/g, " ")
-      .replace(/ *\n */g, "\n")
-      .trim();
+      .replace(/ *\n */g, "\n");
   };
 
-  // 4. EMAIL FILTER
-  // ================
 
+  // 4. EMAIL FILTER
   const sanitizeEmail = (value = "") => {
     if (!value) return "";
 
@@ -336,8 +329,6 @@ export default function CreatePostModal({
 
 
   // 5. PHONE NUMBER FILTER
-  // =======================
-
   const sanitizePhoneNumber = (value = "") => {
     if (!value) return "";
 
@@ -351,31 +342,28 @@ export default function CreatePostModal({
     );
   };
 
-  // 6. COMBINED SANITIZATION
-  // ========================
 
+  // 6. COMBINED SANITIZATION
   const sanitizeNotes = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
 
-    // Profanity filter
     if (FILTER_SETTINGS.profanity) {
       sanitized = sanitizeProfanity(sanitized);
     }
 
-    // Email filter
     if (FILTER_SETTINGS.email) {
       sanitized = sanitizeEmail(sanitized);
     }
 
-    // Phone number filter
     if (FILTER_SETTINGS.phoneNumber) {
       sanitized = sanitizePhoneNumber(sanitized);
     }
 
     return sanitized;
   };
+
 
   return (
     <Box
@@ -623,7 +611,7 @@ export default function CreatePostModal({
                 label="In one line"
                 required
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(sanitizeNotes(e.target.value))}
                 // ★ TC-12: room-aware placeholder, no more hardcoded plumber hint
                 placeholder={placeholders.title}
                 inputProps={{ maxLength: 100 }}
@@ -636,7 +624,6 @@ export default function CreatePostModal({
                 <TextField {...fieldProps} label="When" value={timeframe} onChange={(e) => setTimeframe(e.target.value)} placeholder="This weekend" sx={{ "& .MuiInputBase-input": { fontSize: { xs: "0.92rem", sm: "1rem" } } }} />
                 <TextField {...fieldProps} label="Zip code" disabled value={zipcode} onChange={(e) => setZipcode(e.target.value)} placeholder="75034" sx={{ "& .MuiInputBase-input": { fontSize: { xs: "0.92rem", sm: "1rem" } } }} />
               </Stack>
-
               <TextField
                 {...fieldProps}
                 fullWidth
@@ -644,15 +631,19 @@ export default function CreatePostModal({
                 minRows={4}
                 label="Details (optional)"
                 value={details}
-                onChange={(e) => setDetails(sanitizeNotes(e.target.value))}
+                onChange={(e) => {
+                  setDetails(sanitizeNotes(e.target.value));
+                }}
                 placeholder={placeholders.details}
                 sx={{
                   "& .MuiInputBase-input": {
-                    fontSize: { xs: "0.92rem", sm: "1rem" },
+                    fontSize: {
+                      xs: "0.92rem",
+                      sm: "1rem",
+                    },
                   },
                 }}
               />
-
               <Box sx={{ width: "100%", minWidth: 0, "& img": { maxWidth: "100%", height: "auto" } }}>
                 <Typography fontWeight={700} mb={{ xs: 1, sm: 1.25 }} sx={{ fontSize: { xs: "0.92rem", sm: "1rem" } }}>
                   Photo <Typography component="span" color="text.secondary" sx={{ fontSize: { xs: "0.78rem", sm: "0.85rem" } }}>(optional)</Typography>

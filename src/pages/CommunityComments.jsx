@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   Box,
   Typography,
-  Avatar,
   useMediaQuery,
   useTheme,
   Stack,
@@ -11,12 +10,6 @@ import {
   Menu,
   MenuItem,
   ListItemIcon,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
-  Button,
   CircularProgress,
   IconButton,
 } from "@mui/material";
@@ -29,18 +22,236 @@ import CloseIcon from "@mui/icons-material/Close";
 import Api from "../Api";
 import axios from "axios";
 import moment from "moment/moment";
-import UserAvatar from "../components/UserAvatar";
 import ThumbUpAltOutlinedIcon from "@mui/icons-material/ThumbUpAltOutlined";
 import ThumbUpAltIcon from "@mui/icons-material/ThumbUpAlt";
 import { toast } from "react-toastify"; // remove if you use a different toast lib
 import ToastConfig from "../components/ToastConfig";
-import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
-import ProfileModal from './Avatar'
+import ProfileModal from "./Avatar";
 import ProtectedAvatar from "../components/ProtectedAvatar";
 
+/* ════════════════════════════════════════════════════════════
+   CONTENT FILTER (profanity / email / phone)
+   Lives in this same file – no separate config file needed.
+   ════════════════════════════════════════════════════════════ */
+const FILTER_SETTINGS = {
+  profanity: true,
+  email: false, // true = remove email addresses
+  phoneNumber: false, // true = remove phone numbers (10+ digits)
+};
+
+const BAD_WORDS = [
+  // General profanity
+  "ass", "asshole", "arse", "arsehole", "bastard",
+  "bitch", "bitches", "bloody", "bollocks", "bullshit",
+  "crap", "cunt", "damn", "dammit", "dick", "dickhead",
+  "dipshit", "douche", "douchebag", "fuck", "fucker",
+  "fuckers", "fucking", "fucked", "fuk", "fck",
+  "motherfucker", "goddamn", "hell", "jackass",
+  "piss", "pissed", "prick", "shit", "shitty",
+  "shithead", "bullshitter", "slut", "slutty",
+  "whore", "twat", "wanker", "tosser", "bugger",
+  "bollock",
+
+  // Sexual / explicit terms
+  "porn", "porno", "pornography", "sex", "sexy",
+  "nude", "nudes", "naked", "boob", "boobs",
+  "tits", "titties", "penis", "vagina", "pussy",
+  "cock", "cum", "cumshot", "blowjob", "handjob",
+  "anal", "orgasm", "masturbate", "horny", "erotic",
+  "fetish", "dildo", "milf", "rape", "rapist",
+  "molest", "pedo", "pedophile", "incest",
+  "hooker", "prostitute", "escort",
+
+  // Private body parts
+  "breast", "breasts", "nipple", "nipples", "areola",
+  "cleavage", "butt", "butthole", "buttocks", "anus",
+  "rectum", "testicle", "testicles", "testes", "balls",
+  "ballsack", "nutsack", "scrotum", "genital",
+  "genitals", "genitalia", "groin", "crotch", "privates",
+  "vaginas", "vaginal", "vaginae", "vageen", "vajina",
+  "vjj", "pussys", "puss", "snatch", "punani", "cooter",
+  "gash", "vulva", "labia", "clitoris", "clit", "vag",
+  "vajayjay", "cooch", "coochie", "muff", "dong",
+  "schlong", "wiener", "willy", "foreskin", "boner",
+  "erection", "semen", "sperm", "bumhole", "pubes",
+  "pubic", "dicks", "cocks", "pussies", "tit",
+  "knockers", "jugs", "rack",
+
+  // Insults
+  "idiot", "moron", "imbecile", "retard", "retarded",
+  "stupid", "dumbass", "dumbo", "loser", "scumbag",
+  "scum", "trash", "pervert", "creep", "freak",
+  "lunatic", "psycho", "bimbo", "cow", "pig", "dog",
+
+  // Slurs / discriminatory language
+  "nigger", "nigga", "faggot", "fag", "dyke",
+  "tranny", "spic", "chink", "gook", "kike",
+  "wetback", "coon", "paki", "raghead", "towelhead",
+  "cracker", "honky", "beaner", "slope", "negro",
+
+  // Violence / threats
+  "kill", "kills", "killed", "killing", "killer",
+  "kill yourself", "kill you", "kill him", "kill her",
+  "kill them", "kys", "murder", "murderer", "murdered",
+  "stab", "stabbed", "stabbing", "shoot", "shot",
+  "shooting", "shooter", "shoot you", "stab you",
+  "gun", "guns", "rifle", "pistol", "knife", "knives",
+  "sword", "bomb", "bombing", "explode", "explosion",
+  "grenade", "terrorist", "terrorism", "massacre",
+  "slaughter", "behead", "strangle", "choke",
+  "hang yourself", "suicide", "die", "go die",
+  "drop dead", "rot in hell", "beat you", "beat up",
+  "punch", "assault", "attack", "abuse", "abuser",
+  "torture", "lynch", "genocide", "hostage", "kidnap",
+  "kidnapped", "kidnapper", "abduct", "hitman",
+  "bloodbath", "gore", "acid attack", "burn you",
+  "hurt you", "hurt her", "break your legs",
+  "watch your back", "get you killed",
+
+  // Common abbreviations / obfuscations
+  "wtf", "stfu", "gtfo", "lmfao", "fml", "af",
+  "sob", "pos", "mf", "mofo", "sh1t", "f4ck",
+  "fuxk", "b1tch", "a55", "a$$", "d1ck",
+  "c0ck", "p0rn",
+];
+
+// 1. ESCAPE REGEX SPECIAL CHARACTERS
+const escapeRegex = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// 2. NORMALIZE TEXT FOR OBFUSCATION
+const normalizeProfanityText = (value = "") => {
+  return value
+    .toLowerCase()
+    .replace(/[@]/g, "a")
+    .replace(/[!1|]/g, "i")
+    .replace(/[0]/g, "o")
+    .replace(/[3]/g, "e")
+    .replace(/[4]/g, "a")
+    .replace(/[5$]/g, "s")
+    .replace(/[7]/g, "t")
+    .replace(/[^a-z0-9\s]/g, "");
+};
+
+// computed once instead of on every call
+const NORMALIZED_BAD_WORDS = new Set(
+  BAD_WORDS.map((word) => normalizeProfanityText(word))
+);
+
+// 3. PROFANITY FILTER
+const sanitizeProfanity = (value = "") => {
+  if (!value) return "";
+
+  let sanitized = value;
+
+  // Match complete words and phrases
+  BAD_WORDS.forEach((word) => {
+    if (!word) return;
+
+    const regex = new RegExp(
+      `(?<![a-z0-9])${escapeRegex(word)}(?![a-z0-9])`,
+      "gi"
+    );
+
+    sanitized = sanitized.replace(regex, "");
+  });
+
+  // Detect obfuscated words
+  sanitized = sanitized.replace(
+    /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
+    (word) => {
+      const normalized = normalizeProfanityText(word);
+      return NORMALIZED_BAD_WORDS.has(normalized) ? "" : word;
+    }
+  );
+
+  // Clean extra spaces
+  return sanitized
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ *\n */g, "\n")
+    .trim();
+};
+
+// 4. EMAIL FILTER
+const sanitizeEmail = (value = "") => {
+  if (!value) return "";
+  return value.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "");
+};
+
+// 5. PHONE NUMBER FILTER
+const sanitizePhoneNumber = (value = "") => {
+  if (!value) return "";
+
+  return value.replace(/(?<!\d)(?:\+?\d[\s().-]*){10,}(?!\d)/g, (match) => {
+    const digits = match.replace(/\D/g, "");
+    return digits.length >= 10 ? "" : match;
+  });
+};
+
+// 6. COMBINED SANITIZATION
+const sanitizeNotes = (value = "") => {
+  if (!value) return "";
+
+  let sanitized = value;
+
+  if (FILTER_SETTINGS.profanity) sanitized = sanitizeProfanity(sanitized);
+  if (FILTER_SETTINGS.email) sanitized = sanitizeEmail(sanitized);
+  if (FILTER_SETTINGS.phoneNumber) sanitized = sanitizePhoneNumber(sanitized);
+
+  return sanitized.trim();
+};
+
+// 7. LIVE (AS-YOU-TYPE) SANITIZATION
+// A bad word is erased as soon as the user finishes it (types a space,
+// punctuation or Enter after it). It does NOT trim, so the user can still
+// type spaces normally. The full sanitizeNotes() still runs on submit.
+const sanitizeProfanityLive = (value = "") => {
+  if (!value) return "";
+
+  let sanitized = value;
+
+  BAD_WORDS.forEach((word) => {
+    if (!word) return;
+    const regex = new RegExp(
+      `(?<![a-z0-9])${escapeRegex(word)}(?=[^a-z0-9])`,
+      "gi"
+    );
+    sanitized = sanitized.replace(regex, "");
+  });
+
+  // obfuscated words (s3x, f*ck style), only once the word is finished
+  sanitized = sanitized.replace(
+    /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
+    (word, offset, str) => {
+      const isFinished = offset + word.length < str.length;
+      if (!isFinished) return word;
+      return NORMALIZED_BAD_WORDS.has(normalizeProfanityText(word)) ? "" : word;
+    }
+  );
+
+  return sanitized.replace(/[ \t]{2,}/g, " ");
+};
+
+const sanitizeLive = (value = "") => {
+  if (!value) return "";
+
+  let sanitized = value;
+
+  if (FILTER_SETTINGS.profanity) sanitized = sanitizeProfanityLive(sanitized);
+  if (FILTER_SETTINGS.email) sanitized = sanitizeEmail(sanitized);
+  if (FILTER_SETTINGS.phoneNumber) sanitized = sanitizePhoneNumber(sanitized);
+
+  return sanitized;
+};
+
 /* ── defined OUTSIDE so React never remounts it on re-render ── */
-const CommentInput = ({ value, onChange, onSend, placeholder }) => (
-  <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 } }}>
+const CommentInput = ({ value, onChange, onSend, placeholder, loading }) => (
+  <Box
+    sx={{
+      display: "flex",
+      alignItems: "center",
+      gap: { xs: 0.5, sm: 1 },
+    }}
+  >
     <TextField
       fullWidth
       multiline
@@ -50,6 +261,7 @@ const CommentInput = ({ value, onChange, onSend, placeholder }) => (
       value={value}
       onChange={onChange}
       placeholder={placeholder}
+      disabled={loading}
       variant="outlined"
       sx={{
         "& .MuiOutlinedInput-root": {
@@ -63,13 +275,30 @@ const CommentInput = ({ value, onChange, onSend, placeholder }) => (
         },
       }}
     />
+
     <IconButton
       size="small"
       onClick={onSend}
+      disabled={loading || !value.trim()}
       color="primary"
-      sx={{ p: { xs: 0.5, sm: 0.75 }, flexShrink: 0 }}
+      sx={{
+        p: { xs: 0.5, sm: 0.75 },
+        flexShrink: 0,
+        "&.Mui-disabled": {
+          color: "#9E9E9E",
+          opacity: 0.6,
+        },
+      }}
     >
-      <SendIcon sx={{ fontSize: { xs: "0.9rem", sm: "1rem", md: "1.1rem" } }} />
+      {loading ? (
+        <CircularProgress size={18} thickness={5} />
+      ) : (
+        <SendIcon
+          sx={{
+            fontSize: { xs: "0.9rem", sm: "1rem", md: "1.1rem" },
+          }}
+        />
+      )}
     </IconButton>
   </Box>
 );
@@ -84,6 +313,7 @@ const EditCommentInput = ({ value, onChange, onSave, onCancel, load }) => (
       maxRows={4}
       size="small"
       autoFocus
+      disabled={load}
       value={value}
       onChange={onChange}
       variant="outlined"
@@ -94,14 +324,19 @@ const EditCommentInput = ({ value, onChange, onSave, onCancel, load }) => (
         },
       }}
     />
-    <IconButton size="small" color="primary" onClick={onSave}>
+    <IconButton
+      size="small"
+      color="primary"
+      onClick={onSave}
+      disabled={load || !value.trim()}
+    >
       {load ? (
         <CircularProgress size={16} thickness={5} />
       ) : (
         <CheckIcon sx={{ fontSize: "1rem" }} />
       )}
     </IconButton>
-    <IconButton size="small" onClick={onCancel}>
+    <IconButton size="small" onClick={onCancel} disabled={load}>
       <CloseIcon sx={{ fontSize: "1rem" }} />
     </IconButton>
   </Box>
@@ -118,23 +353,14 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
   const [isReply, setIsReply] = useState(null);
   const [visibleReplies, setVisibleReplies] = useState({});
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const isTablet = useMediaQuery(theme.breakpoints.between("sm", "md"));
-  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const SAFFRON = "#E8650A";
-  const CARD_BORDER = "1px solid #F0E6DC";
 
   const toasts = ToastConfig();
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
 
-  const showSidebar = useMediaQuery(theme.breakpoints.up("sm"));
-
   const avatarSize = isMobile ? 30 : 35;
-  const iconFontSize = isMobile ? "small" : "medium";
-  const btnFontSize = isMobile ? "0.5rem" : "0.7rem";
-  const bodyFontSize = isMobile ? "0.7rem" : "0.8rem";
-  const captionSize = isMobile ? "0.6rem" : "0.6rem";
   const avatarFontSize = isMobile ? "0.6rem" : "1.1rem";
 
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -144,26 +370,28 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editText, setEditText] = useState("");
 
+  /* ── separate loading state per action ── */
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [replySubmitting, setReplySubmitting] = useState(false);
+  const [editSubmitting, setEditSubmitting] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // const theme = useTheme();
-  const isTab = useMediaQuery(theme.breakpoints.down("sm"));
-
-  const [commentsLoading, setCommentsLoading] = useState(false);
+  // instant double-click guard (state updates are async, a ref is not)
+  const lockRef = useRef({});
 
   useEffect(() => {
     getComments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post]);
 
   const getComments = async () => {
     try {
-      //  setLoading(true);
-      const res = await axios.get(Api + `/community/comments/${post?._id}/${user.id}`);
+      const res = await axios.get(
+        Api + `/community/comments/${post?._id}/${user.id}`
+      );
       const list = res.data.data.comments;
 
-
-      setCommentsFetched(res.data.data.comments);
-
+      setCommentsFetched(list);
       onCommentsChanged?.(list.length);
     } catch (error) {
       console.log(error.message);
@@ -172,32 +400,73 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
     }
   };
 
-  const sendComment = async (postId) => {
+  // runs fn only once at a time per key, and drives the loading state
+  const runOnce = async (key, setter, fn) => {
+    if (lockRef.current[key]) return;
+    lockRef.current[key] = true;
+    setter(true);
     try {
-      await axios.post(Api + `/community/comments/${postId}/${user.id}`, {
-        comment,
-      });
-      setComment("");
-      getComments();
-    } catch (error) {
-      console.log(error.message);
+      await fn();
+    } finally {
+      lockRef.current[key] = false;
+      setter(false);
     }
   };
 
-  const replySend = async (postId, parentId) => {
-    if (!reply.trim()) return;
-    try {
-      await axios.post(
-        Api + `/community/comments/${postId}/reply/${parentId}/${user.id}`,
-        { reply },
-      );
-      setReply("");
-      setIsReply(null);
-      getComments();
-
-    } catch (error) {
-      console.log(error.message);
+  // sanitizes text; returns null (and shows a toast) if nothing is left
+  const cleanOrReject = (text) => {
+    const cleaned = sanitizeNotes(text);
+    if (!cleaned) {
+      toast.error("Your message contains words that are not allowed.", toasts);
+      return null;
     }
+    return cleaned;
+  };
+
+  /* ── CREATE COMMENT ── */
+  const sendComment = (postId) => {
+    if (!comment.trim()) return;
+    const cleaned = cleanOrReject(comment);
+    if (!cleaned) return;
+
+    return runOnce("comment", setCommentSubmitting, async () => {
+      try {
+        await axios.post(Api + `/community/comments/${postId}/${user.id}`, {
+          comment: cleaned,
+        });
+        setComment("");
+        await getComments();
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to post comment",
+          toasts
+        );
+      }
+    });
+  };
+
+  /* ── CREATE REPLY ── */
+  const replySend = (postId, parentId) => {
+    if (!reply.trim()) return;
+    const cleaned = cleanOrReject(reply);
+    if (!cleaned) return;
+
+    return runOnce("reply", setReplySubmitting, async () => {
+      try {
+        await axios.post(
+          Api + `/community/comments/${postId}/reply/${parentId}/${user.id}`,
+          { reply: cleaned }
+        );
+        setReply("");
+        setIsReply(null);
+        await getComments();
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to post reply",
+          toasts
+        );
+      }
+    });
   };
 
   const toggleReplies = (commentId) => {
@@ -214,10 +483,10 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         prev.map((item) =>
           item._id === commentId
             ? {
-              ...item,
-              likes: res.data.likes,
-              likedByCurrentUser: res.data.liked,
-            }
+                ...item,
+                likes: res.data.likes,
+                likedByCurrentUser: res.data.liked,
+              }
             : item
         )
       );
@@ -238,7 +507,7 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
     setMenuComment(null);
   };
 
-  /* ── edit handlers ── */
+  /* ── edit handlers (used for both comments and replies) ── */
   const handleEditClick = () => {
     if (!menuComment) return;
     setEditingCommentId(menuComment._id);
@@ -247,68 +516,63 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
   };
 
   const handleEditCancel = () => {
+    if (editSubmitting) return;
     setEditingCommentId(null);
     setEditText("");
   };
 
-  const handleEditSave = async (commentId) => {
+  /* ── EDIT COMMENT / EDIT REPLY ── */
+  const handleEditSave = (commentId) => {
+    if (!editText.trim()) return;
+    const cleaned = cleanOrReject(editText);
+    if (!cleaned) return;
 
-    try {
-
-      setCommentsLoading(true);
-
-      await axios.patch(`${Api}/community/comments/${commentId}/${user.id}`, {
-        comment: editText,
-      });
-
-      toast.success("Comment Updated", toasts);
-
-      setEditingCommentId(null);
-      setEditText("");
-      getComments();
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to update comment",
-        toasts,
-      );
-    } finally {
-      setCommentsLoading(false);
-    }
+    return runOnce("edit", setEditSubmitting, async () => {
+      try {
+        await axios.patch(`${Api}/community/comments/${commentId}/${user.id}`, {
+          comment: cleaned,
+        });
+        toast.success("Comment Updated", toasts);
+        setEditingCommentId(null);
+        setEditText("");
+        await getComments();
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to update comment",
+          toasts
+        );
+      }
+    });
   };
 
-  const handleDeleteClick = async () => {
+  const handleDeleteClick = () => {
     if (!menuComment) return;
-
-    try {
-      setDeleteLoading(true);
-
-      await axios.delete(
-        `${Api}/community/comments/${menuComment._id}/${user.id}`
-      );
-
-      toast.success("Comment deleted", toasts);
-
-      handleMenuClose();
-      setReply("");
-      setIsReply(null);
-      await getComments();
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to delete comment",
-        toasts
-      );
-    } finally {
-      setDeleteLoading(false);
-    }
+    const target = menuComment;
+    return runOnce("delete", setDeleteLoading, async () => {
+      try {
+        await axios.delete(`${Api}/community/comments/${target._id}/${user.id}`);
+        toast.success("Comment deleted", toasts);
+        handleMenuClose();
+        setReply("");
+        setIsReply(null);
+        await getComments();
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to delete comment",
+          toasts
+        );
+      }
+    });
   };
 
   const parentComments = commentsFetched.filter(
-    (c) => c.parentCommentId === null,
+    (c) => c.parentCommentId === null
   );
   const getReplies = (parentId, replyItem) =>
-    commentsFetched.filter((c) => c.parentCommentId === parentId && c.parentCommentId !== replyItem?._id);
-
-
+    commentsFetched.filter(
+      (c) =>
+        c.parentCommentId === parentId && c.parentCommentId !== replyItem?._id
+    );
 
   /* ── reusable renderer for a comment/reply bubble, with menu + edit ── */
   const renderCommentBody = (item, isChild = false) => {
@@ -328,10 +592,10 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         {isEditing ? (
           <EditCommentInput
             value={editText}
-            onChange={(e) => setEditText(e.target.value)}
+            onChange={(e) => setEditText(sanitizeLive(e.target.value))}
             onSave={() => handleEditSave(item._id)}
             onCancel={handleEditCancel}
-            load={commentsLoading}
+            load={editSubmitting}
           />
         ) : (
           <Stack
@@ -389,9 +653,10 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
       <Box sx={{ mb: 0.75 }}>
         <CommentInput
           value={comment}
-          onChange={(e) => setComment(e.target.value)}
+          onChange={(e) => setComment(sanitizeLive(e.target.value))}
           onSend={() => sendComment(post._id)}
           placeholder="Write a comment…"
+          loading={commentSubmitting}
         />
       </Box>
 
@@ -403,8 +668,6 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         {commentsFetched.length > 0 && (
           <>Comments ({commentsFetched.length})</>
         )}
-
-
       </Typography>
 
       {loading ? (
@@ -430,7 +693,6 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         >
           {parentComments.map((item, index) => {
             const replies = getReplies(item._id);
-            const CommentUserId = parentComments.map((item) => item.userId);
 
             return (
               <Box key={item._id}>
@@ -440,8 +702,6 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                   spacing={{ xs: 0.75, sm: 1 }}
                   sx={{ py: 0.75 }}
                 >
-                  {/* {console.log(item, 'item')} */}
-
                   <ProtectedAvatar
                     src={item.userId?.profileImageUrl}
                     onClick={() => {
@@ -459,8 +719,9 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                       mt: { xs: 0.4, sm: 0.5 },
                     }}
                   >
-                    {!currentUser?.profileImageUrl &&
-                      `${currentUser?.firstName?.[0] || ""}${currentUser?.lastName?.[0] || ""}`}
+                    {/* initials of the comment's author (was currentUser) */}
+                    {!item.userId?.profileImageUrl &&
+                      `${item.userId?.firstName?.[0] || ""}${item.userId?.lastName?.[0] || ""}`}
                   </ProtectedAvatar>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     {renderCommentBody(item, false)}
@@ -503,14 +764,13 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                           <ThumbUpAltOutlinedIcon sx={{ fontSize: 14 }} />
                         )}
                         {item.likes > 0 ? `${item.likes}` : ""}
-
                       </Typography>
                       <Typography
                         variant="caption"
                         color="text.secondary"
                         onClick={() =>
                           setIsReply((pre) =>
-                            pre === item._id ? null : item._id,
+                            pre === item._id ? null : item._id
                           )
                         }
                         sx={{
@@ -531,13 +791,13 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                   <Box sx={{ ml: { xs: 3.5, sm: 4.5, md: 5 }, mb: 0.75 }}>
                     <CommentInput
                       value={reply}
-                      onChange={(e) => setReply(e.target.value)}
+                      onChange={(e) => setReply(sanitizeLive(e.target.value))}
                       onSend={() => replySend(post._id, item._id)}
                       placeholder="Write a reply…"
+                      loading={replySubmitting}
                     />
                   </Box>
                 )}
-
 
                 {/* toggle replies */}
                 {replies.length > 0 && (
@@ -651,7 +911,6 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
       />
 
       {/* three-dot menu (shared across all comments/replies) */}
-
       <Menu
         anchorEl={menuAnchor}
         open={Boolean(menuAnchor)}
@@ -741,7 +1000,6 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
           </Typography>
         </MenuItem>
       </Menu>
-
     </Box>
   );
 };
