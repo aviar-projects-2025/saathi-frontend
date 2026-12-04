@@ -526,7 +526,7 @@ export function PostProvider({ children }) {
           {editPost?.title && (
             <TextField
               fullWidth size="small" margin="dense" label="Title"
-              value={editTitle} onChange={(e) => setEditTitle(e.target.value)} sx={{ mb: 1 }}
+              value={editTitle} onChange={(e) => setEditTitle(sanitizeNotes(e.target.value))} sx={{ mb: 1 }}
             />
           )}
           {editPost?.timeframe && (
