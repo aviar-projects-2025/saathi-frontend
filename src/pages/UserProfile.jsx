@@ -1342,7 +1342,7 @@ const UserProfile = () => {
                     <Fact label="Invited by" value={inviterName === "Admin A" ? "Admin" : inviterName} />
                     <Fact label="Vouched for" value={`${referralCounts.total} ${referralCounts.total === 1 ? "member" : "members"}`} />
                     <Fact label="Reports against" value={reportsCount} />
-                    <Fact label="Languages" value={referredByLanguage} />
+                    {/*<Fact label="Languages" value={referredByLanguage} /> */}
                   </Stack>
                   <Box sx={{ mt: 2.5, p: 2, bgcolor: C.canvas, borderRadius: RADIUS.control }}>
                     <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 1.25 }}>
