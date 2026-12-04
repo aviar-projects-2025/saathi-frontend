@@ -29,6 +29,13 @@ const GREEN_BG = "#F5FFF5";
 const GREEN_AVATAR_BG = "#C8F5D0";
 const GREEN_AVATAR_TEXT = "#1B5E20";
 
+const FLEX_TO_MS = {
+  "± 15 min": 15 * 60 * 1000,
+  "± 30 min": 30 * 60 * 1000,
+  "± 1 hour": 60 * 60 * 1000,
+  "± 2 hours": 120 * 60 * 1000,
+};
+
 export default function Ridebook({
   open,
   onClose,
@@ -51,11 +58,10 @@ export default function Ridebook({
   const isEditMode = Boolean(requestToEdit);
   const [requests, setRequests] = useState();
   const [requestLoading, setRequestLoading] = useState(false);
+  const [conflictMsg, setConflictMsg] = useState("");
+  const [checkingConflict, setCheckingConflict] = useState(false);
 
-  // existingMembers = already CONFIRMED/APPROVED members on this request.
-  // Read-only, shown for context, never sent back to the backend.
   const [existingMembers, setExistingMembers] = useState([]);
-
   const [newMembers, setNewMembers] = useState([]);
   const isTab = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -66,20 +72,13 @@ export default function Ridebook({
 
   const calculateAge = (dob) => {
     if (!dob) return "";
-
     const birthDate = new Date(dob);
     const today = new Date();
-
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
-
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && today.getDate() < birthDate.getDate())
-    ) {
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
       age--;
     }
-
     return age;
   };
 
@@ -103,44 +102,28 @@ export default function Ridebook({
     ? Math.max(maxSeats - existingMembers.length - newMembers.length, 0)
     : Math.max(maxSeats - requestData?.members.length, 0);
 
-  //   const remainingSeats = Math.max(
-  //   remainingSeatsForUser - newMembers.length,
-  //   0
-  // );
   const TOASTS = ToastConfig();
 
   const handleAddMember = () => {
     setMemberListError("");
-
     if (isEditMode) {
       setNewMembers((prev) => {
-        const usedSeats =
-          existingMembers.length - requestToEdit.pendingReqSeats;
-
+        const usedSeats = existingMembers.length - requestToEdit.pendingReqSeats;
         if (!isFlight && usedSeats >= maxSeats) {
           setMemberListError(`Maximum ${maxSeats} seats allowed.`);
           return prev;
         }
-
         return [...prev, { name: "", age: "" }];
       });
-
       return;
     }
-
     setRequestData((prev) => {
       if (!isFlight && prev.members.length >= maxSeats) {
         setMemberListError(`Maximum ${maxSeats} seats allowed.`);
         return prev;
       }
-
       const updatedMembers = [...prev.members, { name: "", age: "" }];
-
-      return {
-        ...prev,
-        members: updatedMembers,
-        seatsRequested: updatedMembers.length,
-      };
+      return { ...prev, members: updatedMembers, seatsRequested: updatedMembers.length };
     });
   };
 
@@ -149,7 +132,6 @@ export default function Ridebook({
       setNewMembers((prev) => prev.filter((_, i) => i !== index));
       return;
     }
-
     setRequestData((prev) => {
       const updatedMembers = prev.members.filter((_, i) => i !== index);
       return { ...prev, members: updatedMembers };
@@ -162,37 +144,25 @@ export default function Ridebook({
     if (!isFlight && seats > maxSeats) seats = maxSeats;
 
     setRequestData((prev) => {
-      const currentMembers = [...prev.members]; // preserve existing entries as-is
+      const currentMembers = [...prev.members];
       const diff = seats - currentMembers.length;
-
       if (seats < currentMembers.length) {
-        // can't request fewer seats than members already added
         seats = currentMembers.length;
       } else if (diff > 0) {
-        // only append new empty slots, never touch existing ones
         for (let i = 0; i < diff; i++) {
           currentMembers.push({ name: "", age: "" });
         }
       }
-
-      return {
-        ...prev,
-        seatsRequested: seats,
-        members: currentMembers,
-      };
+      return { ...prev, seatsRequested: seats, members: currentMembers };
     });
   };
 
   const handleMemberChange = (index, field, value) => {
     setMemberErrors((prev) => {
       const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        [field]: "",
-      };
+      updated[index] = { ...updated[index], [field]: "" };
       return updated;
     });
-
     if (isEditMode) {
       setNewMembers((prev) => {
         const updated = [...prev];
@@ -201,7 +171,6 @@ export default function Ridebook({
       });
       return;
     }
-
     setRequestData((prev) => {
       const updatedMembers = [...prev.members];
       updatedMembers[index] = { ...updatedMembers[index], [field]: value };
@@ -226,9 +195,7 @@ export default function Ridebook({
     if (isEditMode && requestToEdit) {
       setExistingMembers(requestToEdit.members || []);
       setNewMembers(
-        requestToEdit.pendingMembers?.length
-          ? requestToEdit.pendingMembers
-          : [],
+        requestToEdit.pendingMembers?.length ? requestToEdit.pendingMembers : []
       );
     } else {
       setExistingMembers([]);
@@ -238,7 +205,7 @@ export default function Ridebook({
 
   useEffect(() => {
     if (!open) return;
-
+    setConflictMsg("");
     if (requestToEdit) {
       setRequestData((prev) => ({
         ...prev,
@@ -262,7 +229,6 @@ export default function Ridebook({
   const getRidebook = async () => {
     try {
       if (!user?.id) return;
-
       const res = await axios.get(`${Api}/bookride/send/${user.id}`);
       setRequests(res.data.data);
     } catch (error) {
@@ -272,39 +238,29 @@ export default function Ridebook({
   };
 
   const handleMembersCountChange = (value) => {
-    if (isEditMode) return; // count-based quick add only applies to fresh requests
-
+    if (isEditMode) return;
     if (value === "") {
-      setRequestData((prev) => ({
-        ...prev,
-        membersCount: "",
-        members: [],
-      }));
+      setRequestData((prev) => ({ ...prev, membersCount: "", members: [] }));
       return;
     }
-
     const count = Number(value);
     const limit = isFlight ? 20 : maxSeats;
-
     if (count < 1) return;
-
     if (count > limit) {
       toast.warning(`Maximum ${limit} member(s) allowed`, TOASTS);
       return;
     }
-
     setRequestData((prev) => ({
       ...prev,
       membersCount: count,
       members: Array.from(
         { length: count },
-        (_, i) => prev.members[i] || defaultSelfMember(),
+        (_, i) => prev.members[i] || defaultSelfMember()
       ),
     }));
   };
 
   const validate = () => {
-
     const membersToValidate = isEditMode ? newMembers : requestData.members;
 
     if (isEditMode) {
@@ -318,59 +274,128 @@ export default function Ridebook({
         toast.error(`Only ${maxSeats} seat(s) available`, TOASTS);
         return false;
       }
-
       if (!isFlight && Number(requestData.membersCount) > maxSeats) {
         toast.error(`Only ${maxSeats} member(s) allowed`, TOASTS);
         return false;
       }
     }
 
-    // if (membersToValidate.length === 0) {
-    //   toast.error("Please add at least one member", TOASTS);
-    //   return false;
-    // }
-
     if (membersToValidate.length === 0) {
       setMemberListError("Please add at least one member");
       return false;
     }
-
     setMemberListError("");
 
     const errors = [];
-
     for (let i = 0; i < membersToValidate.length; i++) {
       errors[i] = {};
-
-      if (!membersToValidate[i].name?.trim()) {
-        errors[i].name = "Name is required";
-      }
-
-      if (!membersToValidate[i].age) {
-        errors[i].age = "Age required";
-      }
+      if (!membersToValidate[i].name?.trim()) errors[i].name = "Name is required";
+      if (!membersToValidate[i].age) errors[i].age = "Age required";
     }
-
     setMemberErrors(errors);
-
-    if (errors.some((e) => e.name || e.age)) {
-      return false;
-    }
-
+    if (errors.some((e) => e.name || e.age)) return false;
     return true;
   };
-  const myRequest = myRequestedRides?.find(
-    (item) => item.rideId === ride._id && item.status !== "CANCELLED",
-  );
 
+  const myRequest = myRequestedRides?.find(
+    (item) => item.rideId === ride._id && item.status !== "CANCELLED"
+  );
   const isAccepted = myRequest?.status === "ACCEPTED";
   const requestedByMe = Number(myRequest?.seatsRequested || 0);
   const pendingSeatsByMe = isAccepted ? 0 : requestedByMe;
+
+  /* ★ CONFLICT PREFLIGHT — fetch current + upcoming rides and check overlap */
+  const checkConflictWithMyRides = async () => {
+    if (!ride?.startTime) return null;
+    try {
+      setCheckingConflict(true);
+      const token = localStorage.getItem("token");
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const [currentRes, upcomingRes] = await Promise.all([
+        axios.get(`${Api}/rides/get`, {
+          params: { type: "my", category: "current", limit: 50 },
+          headers,
+        }),
+        axios.get(`${Api}/rides/get`, {
+          params: { type: "my", category: "upcoming", limit: 50 },
+          headers,
+        }),
+      ]);
+
+      const current = Array.isArray(currentRes.data?.data)
+        ? currentRes.data.data
+        : [];
+      const upcoming = Array.isArray(upcomingRes.data?.data)
+        ? upcomingRes.data.data
+        : [];
+
+      const seen = new Set();
+      const myRides = [...current, ...upcoming].filter((r) => {
+        const id = String(r?._id || "");
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+
+      const proposedStart = new Date(ride.startTime).getTime();
+      if (!Number.isFinite(proposedStart)) return null;
+      const proposedDurationMin = ride.duration || 60;
+      const proposedEnd = proposedStart + proposedDurationMin * 60 * 1000;
+
+      for (const other of myRides) {
+        const otherId = String(other._id || "");
+        if (otherId === String(ride._id || "")) continue;
+        if (["Cancelled", "Completed", "Expired"].includes(other.travelStatus))
+          continue;
+
+        const exStart = new Date(other.startTime).getTime();
+        if (!Number.isFinite(exStart)) continue;
+
+        const exFlex =
+          other.kind === "request" ? (FLEX_TO_MS[other.flexibility] ?? 0) : 0;
+        const exEnd = exStart + (other.duration || 60) * 60 * 1000;
+
+        const exStartWindow = exStart - exFlex;
+        const exEndWindow = exEnd + exFlex;
+
+        if (proposedStart < exEndWindow && proposedEnd > exStartWindow) {
+          const fmt = (ts) =>
+            new Date(ts).toLocaleString("en-US", {
+              month: "short",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+          return `This ride overlaps with your existing ${
+            other.kind === "request" ? "ride request" : "ride"
+          } from ${other.from} → ${other.destination} on ${fmt(
+            exStart
+          )}. Please cancel or reschedule before requesting this one.`;
+        }
+      }
+      return null;
+    } catch (err) {
+      console.error("Conflict check failed", err);
+      return null;
+    } finally {
+      setCheckingConflict(false);
+    }
+  };
 
   const handleRequestSubmit = async () => {
     if (!ride) return;
     if (isSubmittingRef.current) return;
     if (!validate()) return;
+
+    /* ★ Conflict preflight */
+    setConflictMsg("");
+    const conflict = await checkConflictWithMyRides();
+    if (conflict) {
+      setConflictMsg(conflict);
+      toast.error(conflict, TOASTS);
+      return;
+    }
 
     isSubmittingRef.current = true;
     setRequestLoading(true);
@@ -379,7 +404,7 @@ export default function Ridebook({
     const storedUser = JSON.parse(localStorage.getItem("user"));
     const membersToSubmit = isEditMode ? newMembers : requestData.members;
     const seatsRequested = membersToSubmit.length;
-    //  console.log("fgfgghjkkhgjhhbh")
+
     const payload = {
       firstName: storedUser?.firstName,
       requestedBy: storedUser?.id,
@@ -392,14 +417,13 @@ export default function Ridebook({
     };
 
     try {
-      // setRequestLoading(true);
       const res = isEditMode
         ? await axios.put(`${Api}/bookride/edit/${requestToEdit._id}`, payload)
         : await axios.post(`${Api}/bookride/${ride._id}`, payload);
 
       toast.success(
         res.data.message || (isEditMode ? "Request updated" : "Request sent"),
-        TOASTS,
+        TOASTS
       );
 
       setRequestData(emptyRequestData);
@@ -418,21 +442,18 @@ export default function Ridebook({
 
   const handleReset = () => {
     setMemberListError("");
+    setConflictMsg("");
     if (isEditMode && requestToEdit) {
-      // Restore original edit data
       setExistingMembers(requestToEdit.members || []);
       setNewMembers(requestToEdit.pendingMembers || []);
-
       setRequestData((prev) => ({
         ...prev,
         message: requestToEdit.message || "",
         phone: requestToEdit.phone || "",
       }));
     } else {
-      // Restore new request defaults
       setExistingMembers([]);
       setNewMembers([]);
-
       setRequestData({
         seatsRequested: 1,
         message: "",
@@ -450,14 +471,11 @@ export default function Ridebook({
       ? "Edit Seat Request"
       : "Request Seat";
 
-  // 1. Which list is actually being edited
   const editableMembers = isEditMode ? newMembers : requestData.members;
 
-  // 2. Self-identity helpers
-  const selfFullName =
-    `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`
-      .trim()
-      .toLowerCase();
+  const selfFullName = `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`
+    .trim()
+    .toLowerCase();
 
   const isSelfMember = (m) =>
     (m?.name || "").trim().toLowerCase() === selfFullName;
@@ -466,7 +484,7 @@ export default function Ridebook({
 
   const availableSeatsForAdd = Math.max(
     Number(ride?.availableSeats || 0) - pendingSeatsByMe,
-    0,
+    0
   );
 
   const isAddMemberDisabled =
@@ -476,34 +494,27 @@ export default function Ridebook({
     (member, originalIndex) => ({
       ...member,
       originalIndex,
-
       isSelf: isSelfMember(member) && !isSelfAlreadyConfirmed,
-    }),
+    })
   );
 
   const visibleMembers = editableMembersWithMeta.filter(
-    (member) => !(member.isSelf && isSelfAlreadyConfirmed),
+    (member) => !(member.isSelf && isSelfAlreadyConfirmed)
   );
+
   return (
     <Dialog
       open={open}
       onClose={(event, reason) => {
-        if (reason === "backdropClick") {
-          return; // Prevent closing on outside click
-        }
-        onClose(); // Allow other close actions, like Escape
+        if (reason === "backdropClick") return;
+        onClose();
       }}
       fullWidth
       maxWidth="sm"
       PaperProps={{
-        sx: {
-          borderRadius: isMobile ? 0 : 4,
-          m: isMobile ? 0 : 2,
-          width: "100%",
-        },
+        sx: { borderRadius: isMobile ? 0 : 4, m: isMobile ? 0 : 2, width: "100%" },
       }}
     >
-      {/* Header */}
       <DialogTitle
         sx={{
           display: "flex",
@@ -523,10 +534,7 @@ export default function Ridebook({
         <IconButton
           onClick={onClose}
           size={isMobile ? "small" : "medium"}
-          sx={{
-            bgcolor: "rgba(0,0,0,0.04)",
-            "&:hover": { bgcolor: "rgba(0,0,0,0.08)" },
-          }}
+          sx={{ bgcolor: "rgba(0,0,0,0.04)", "&:hover": { bgcolor: "rgba(0,0,0,0.08)" } }}
         >
           <CloseIcon sx={{ fontSize: { xs: 18, sm: 20 } }} />
         </IconButton>
@@ -543,7 +551,6 @@ export default function Ridebook({
           overflowX: "hidden",
         }}
       >
-        {/* Route */}
         <Box
           sx={{
             display: "flex",
@@ -562,21 +569,13 @@ export default function Ridebook({
         >
           <Typography
             sx={{
-              fontSize: {
-                xs: "0.6rem",
-                sm: "0.7rem",
-                md: "0.8rem",
-                lg: "0.9rem",
-              },
+              fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
               fontWeight: 600,
               fontFamily: "'Inter', sans-serif",
               color: "#333",
-
               minWidth: 0,
               width: "100%",
               maxWidth: "100%",
-
-              // Display the complete name
               whiteSpace: "normal",
               overflow: "visible",
               textOverflow: "clip",
@@ -587,31 +586,17 @@ export default function Ridebook({
             {ride?.from || "—"}
           </Typography>
 
-          <ArrowForwardIcon
-            sx={{
-              fontSize: 16,
-              color: ORANGE,
-              flexShrink: 0,
-            }}
-          />
+          <ArrowForwardIcon sx={{ fontSize: 16, color: ORANGE, flexShrink: 0 }} />
 
           <Typography
             sx={{
-              fontSize: {
-                xs: "0.6rem",
-                sm: "0.7rem",
-                md: "0.8rem",
-                lg: "0.9rem",
-              },
+              fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
               fontWeight: 600,
               fontFamily: "'Inter', sans-serif",
               color: "#333",
-
               minWidth: 0,
               width: "100%",
               maxWidth: "100%",
-
-              // Show complete destination name
               whiteSpace: "normal",
               overflow: "visible",
               textOverflow: "clip",
@@ -623,7 +608,6 @@ export default function Ridebook({
           </Typography>
         </Box>
 
-        {/* Seats summary */}
         {!isFlight && (
           <Box
             sx={{
@@ -650,9 +634,9 @@ export default function Ridebook({
             <Chip
               label={`${Math.max(
                 Number(ride?.availableSeats || 0) -
-                pendingSeatsByMe -
-                (isEditMode ? newMembers.length : requestData.members.length),
-                0,
+                  pendingSeatsByMe -
+                  (isEditMode ? newMembers.length : requestData.members.length),
+                0
               )}`}
               size="small"
               sx={{
@@ -666,7 +650,6 @@ export default function Ridebook({
           </Box>
         )}
 
-        {/* Confirmed / already-approved members (edit mode only, read-only) */}
         {isEditMode && existingMembers.length > 0 && (
           <>
             <Typography
@@ -747,7 +730,6 @@ export default function Ridebook({
           </>
         )}
 
-        {/* Section label */}
         <Typography
           sx={{
             fontSize: "0.7rem",
@@ -765,141 +747,123 @@ export default function Ridebook({
         <Stack spacing={1.25}>
           {visibleMembers.map((member) => {
             const index = member.originalIndex;
-
             const isLockedSelfSlot = member.isSelf;
-            // const index = member.originalIndex;
-
-            // // First member is always the current user
-            // const isLockedSelfSlot = index === 0;
             return (
-              <>
-                <Box
-                  key={index}
+              <Box
+                key={index}
+                sx={{
+                  display: "flex",
+                  gap: 1.25,
+                  alignItems: "flex-start",
+                  p: { xs: 1.25, sm: 1.5 },
+                  borderRadius: 2.5,
+                  border: "1px solid #EEE",
+                  bgcolor: "#FCFCFC",
+                  "&:hover": { borderColor: ORANGE },
+                }}
+              >
+                <Avatar
                   sx={{
-                    display: "flex",
-                    gap: 1.25,
-                    // ★ FIX: Align to top so the Avatar and Name stay anchored when the error text appears
-                    alignItems: "flex-start",
-                    p: { xs: 1.25, sm: 1.5 },
-                    borderRadius: 2.5,
-                    border: "1px solid #EEE",
-                    bgcolor: "#FCFCFC",
-                    "&:hover": { borderColor: ORANGE },
+                    width: 30,
+                    height: 30,
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                    bgcolor: "#FFE3C2",
+                    color: "#8A5200",
+                    mt: 0.5,
                   }}
                 >
-                  <Avatar
-                    sx={{
-                      width: 30,
-                      height: 30,
-                      fontSize: "0.8rem",
-                      fontWeight: 700,
-                      bgcolor: "#FFE3C2",
-                      color: "#8A5200",
-                      // ★ FIX: Add slight top margin to align perfectly with the input text
-                      mt: 0.5,
-                    }}
-                  >
-                    {index + 1}
-                  </Avatar>
+                  {index + 1}
+                </Avatar>
 
+                <TextField
+                  placeholder="Full name"
+                  fullWidth
+                  size="small"
+                  variant="standard"
+                  InputProps={{ disableUnderline: true }}
+                  value={
+                    isLockedSelfSlot
+                      ? `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim()
+                      : member.name
+                  }
+                  disabled={isLockedSelfSlot}
+                  error={!isLockedSelfSlot && !!memberErrors[index]?.name}
+                  helperText={
+                    !isLockedSelfSlot && memberErrors[index]?.name
+                      ? isMobile
+                        ? "Required"
+                        : "Name is required"
+                      : ""
+                  }
+                  sx={{
+                    mt: 0.5,
+                    "& .MuiInputBase-input": {
+                      fontSize: "0.85rem",
+                      fontFamily: "'Inter', sans-serif",
+                      fontWeight: 500,
+                    },
+                    "& .MuiInputBase-input.Mui-disabled": {
+                      WebkitTextFillColor: "#555",
+                      opacity: 1,
+                    },
+                    "& .MuiFormHelperText-root": { marginLeft: 0 },
+                  }}
+                  onChange={(e) => {
+                    if (isLockedSelfSlot) return;
+                    const value = e.target.value.replace(/[^a-zA-Z\s]/g, "");
+                    handleMemberChange(index, "name", value);
+                  }}
+                />
 
+                <Box sx={{ width: 80, flexShrink: 0 }}>
                   <TextField
-                    placeholder="Full name"
-                    fullWidth
+                    placeholder="Age"
+                    type="number"
                     size="small"
                     variant="standard"
                     InputProps={{ disableUnderline: true }}
-                    value={
-                      isLockedSelfSlot
-                        ? `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim()
-                        : member.name
-                    }
-                    disabled={isLockedSelfSlot}
-                    error={!isLockedSelfSlot && !!memberErrors[index]?.name}
-                    helperText={
-                      !isLockedSelfSlot && memberErrors[index]?.name
-                        ? isMobile ? "Required" : "Name is required"
-                        : ""
-                    }
                     sx={{
+                      width: "100%",
                       mt: 0.5,
                       "& .MuiInputBase-input": {
                         fontSize: "0.85rem",
-                        fontFamily: "'Inter', sans-serif",
-                        fontWeight: 500,
-                      },
-                      "& .MuiInputBase-input.Mui-disabled": {
-                        WebkitTextFillColor: "#555",
-                        opacity: 1,
-                      },
-                      "& .MuiFormHelperText-root": {
-                        marginLeft: 0,
+                        textAlign: "center",
                       },
                     }}
+                    value={member.age}
+                    error={!!memberErrors[index]?.age}
+                    helperText={
+                      memberErrors[index]?.age
+                        ? isMobile
+                          ? "Required"
+                          : "Age required"
+                        : ""
+                    }
+                    inputProps={{ min: 1, max: 120 }}
                     onChange={(e) => {
-                      if (isLockedSelfSlot) return;
-
-                      const value = e.target.value.replace(/[^a-zA-Z\s]/g, "");
-
-                      handleMemberChange(index, "name", value);
+                      const value = e.target.value;
+                      if (value === "" || (Number(value) >= 1 && Number(value) <= 120)) {
+                        handleMemberChange(index, "age", value);
+                      }
                     }}
                   />
-
-
-                  <Box sx={{ width: 80, flexShrink: 0 }}>
-                    <TextField
-                      placeholder="Age"
-                      type="number"
-                      size="small"
-                      variant="standard"
-                      InputProps={{ disableUnderline: true }}
-                      sx={{
-                        width: "100%",
-                        // ★ FIX: Align age input with name
-                        mt: 0.5,
-                        "& .MuiInputBase-input": {
-                          fontSize: "0.85rem",
-                          textAlign: "center",
-                        },
-                      }}
-                      value={member.age}
-                      error={!!memberErrors[index]?.age}
-                      helperText={
-                        memberErrors[index]?.age
-                          ? isMobile ? "Required" : "Age required"
-                          : ""
-                      }
-                      inputProps={{ min: 1, max: 120 }}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        if (
-                          value === "" ||
-                          (Number(value) >= 1 && Number(value) <= 120)
-                        ) {
-                          handleMemberChange(index, "age", value);
-                        }
-                      }}
-                    />
-                  </Box>
-
-                  <IconButton
-                    color="error"
-                    onClick={() => handleRemoveMember(index)}
-                    disabled={isLockedSelfSlot}
-                    size="small"
-                    sx={{
-                      // ★ FIX: Align the remove button with the input fields
-                      mt: 0.25,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <RemoveCircle fontSize="small" />
-                  </IconButton>
                 </Box>
-              </>
+
+                <IconButton
+                  color="error"
+                  onClick={() => handleRemoveMember(index)}
+                  disabled={isLockedSelfSlot}
+                  size="small"
+                  sx={{ mt: 0.25, flexShrink: 0 }}
+                >
+                  <RemoveCircle fontSize="small" />
+                </IconButton>
+              </Box>
             );
           })}
         </Stack>
+
         <Button
           startIcon={<AddCircleOutlineIcon />}
           onClick={handleAddMember}
@@ -933,10 +897,7 @@ export default function Ridebook({
               color: "#D32F2F",
               border: "1px solid #FCA5A5",
               fontWeight: 600,
-              fontSize: {
-                xs: "0.75rem",
-                sm: "0.85rem",
-              },
+              fontSize: { xs: "0.75rem", sm: "0.85rem" },
             }}
           >
             {memberListError}
@@ -962,7 +923,25 @@ export default function Ridebook({
           }
         />
 
-        {/* Contact + message */}
+        {/* ★ Conflict message */}
+        {conflictMsg && (
+          <Box
+            sx={{
+              mb: 2,
+              p: 1.5,
+              borderRadius: 2,
+              bgcolor: "#FEE2E2",
+              border: "1px solid #FCA5A5",
+              color: "#B91C1C",
+              fontSize: { xs: "0.82rem", sm: "0.88rem" },
+              fontWeight: 600,
+              lineHeight: 1.5,
+            }}
+          >
+            {conflictMsg}
+          </Box>
+        )}
+
         <Typography
           sx={{
             fontSize: "0.7rem",
@@ -982,9 +961,7 @@ export default function Ridebook({
           multiline
           rows={isMobile ? 3 : 4}
           size={isMobile ? "small" : "medium"}
-          label={
-            "Message to Driver"
-          }
+          label={"Message to Driver"}
           value={requestData.message}
           sx={{
             "& .MuiInputBase-input": {
@@ -1028,7 +1005,7 @@ export default function Ridebook({
           fullWidth={isMobile}
           size={isMobile ? "small" : "medium"}
           onClick={handleRequestSubmit}
-          disabled={requestLoading}
+          disabled={requestLoading || checkingConflict}
           sx={{
             bgcolor: ORANGE,
             "&:hover": { bgcolor: "#FF9933" },
@@ -1040,18 +1017,15 @@ export default function Ridebook({
             px: 3,
           }}
         >
-          {/* {
-            requestLoading
-              ? (isEditMode ? "Updating..." : "Submitting...")
-              : (isEditMode ? "Update Request" : "Submit Request")
-          } */}
           {requestLoading
             ? isEditMode
               ? "Updating..."
               : "Submitting..."
-            : isEditMode
-              ? "Update "
-              : "Submit "}
+            : checkingConflict
+              ? "Checking conflicts..."
+              : isEditMode
+                ? "Update "
+                : "Submit "}
         </Button>
       </DialogActions>
     </Dialog>

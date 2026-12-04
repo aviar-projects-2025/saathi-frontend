@@ -100,6 +100,15 @@ const HELP_OPTIONS = [
 
 const FLEXIBILITY_OPTIONS = ["± 15 min", "± 30 min", "± 1 hour", "± 2 hours"];
 
+const MIN_LEAD_MS = 60 * 60 * 1000; // 1 hour minimum lead time
+
+const FLEX_TO_MS = {
+  "± 15 min": 15 * 60 * 1000,
+  "± 30 min": 30 * 60 * 1000,
+  "± 1 hour": 60 * 60 * 1000,
+  "± 2 hours": 120 * 60 * 1000,
+};
+
 /* ═══════════════════════════════════════════════════════
    COST CAP
    ═══════════════════════════════════════════════════════ */
@@ -430,19 +439,40 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   const [existingRides, setExistingRides] = useState([]);
   const [timeConflictMsg, setTimeConflictMsg] = useState("");
 
-  /* Fetch existing rides on mount */
+  /* ★ FIXED: fetch CURRENT + UPCOMING rides on mount.
+     Previously only "upcoming" was fetched, which excludes rides with
+     startTime <= now (i.e. Started/Ongoing rides). That let a user create
+     a new ride mid-trip because checkTimeConflict never saw the active ride. */
   useEffect(() => {
     const fetchExisting = async () => {
       if (!user?.id) return;
       try {
         const token = localStorage.getItem("token");
-        const res = await axios.get(`${Api}/rides/get`, {
-          params: { type: "my", category: "upcoming", limit: 50 },
-          headers: { Authorization: `Bearer ${token}` },
+        const headers = { Authorization: `Bearer ${token}` };
+
+        const [curRes, upRes] = await Promise.all([
+          axios.get(`${Api}/rides/get`, {
+            params: { type: "my", category: "current", limit: 50 },
+            headers,
+          }),
+          axios.get(`${Api}/rides/get`, {
+            params: { type: "my", category: "upcoming", limit: 50 },
+            headers,
+          }),
+        ]);
+
+        const current = Array.isArray(curRes.data?.data) ? curRes.data.data : [];
+        const upcoming = Array.isArray(upRes.data?.data) ? upRes.data.data : [];
+
+        const seen = new Set();
+        const merged = [...current, ...upcoming].filter((r) => {
+          const id = String(r?._id || "");
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
         });
-        if (res.data?.data) {
-          setExistingRides(res.data.data);
-        }
+
+        setExistingRides(merged);
       } catch (err) {
         console.error("Failed to fetch existing rides for conflict check", err);
       }
@@ -588,34 +618,42 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   const costExceedsCap = costEntered > costCap;
 
   /* Conflict check skips the ride being edited */
-  const checkTimeConflict = (startTimeStr, durationMin) => {
-    if (!startTimeStr) return null;
+  /* ─────────── FLEX + DURATION AWARE CONFLICT CHECK ─────────── */
+  const checkTimeConflict = (proposed, excludeRideId = "") => {
+    if (!proposed?.startMs) return null;
 
-    const newStart = new Date(startTimeStr).getTime();
-    const newDurationMs = (durationMin || 60) * 60 * 1000;
-    const newEnd = newStart + newDurationMs;
-    const BUFFER_MS = 60 * 60 * 1000;
+    const { startMs, durationMin = 60, flexMs = 0 } = proposed;
 
-    const editingId = isEditMode ? String(ride?._id || ride?.id || "") : "";
+    const proposedStart = startMs - flexMs;
+    const proposedEnd = startMs + durationMin * 60 * 1000 + flexMs;
 
     for (const existing of existingRides) {
       const existingId = String(existing._id || existing.id || "");
-      if (isEditMode && editingId && existingId === editingId) continue;
-
-      if (["Cancelled", "Completed"].includes(existing.travelStatus)) continue;
+      if (excludeRideId && existingId === String(excludeRideId)) continue;
+      if (["Cancelled", "Completed", "Expired"].includes(existing.travelStatus)) continue;
 
       const exStart = new Date(existing.startTime).getTime();
-      const exDurationMs = (existing.duration || 60) * 60 * 1000;
-      const exEnd = exStart + exDurationMs;
+      if (!Number.isFinite(exStart)) continue;
 
-      const isOverlapping = newStart < exEnd && newEnd > exStart;
-      const isTooCloseAfter = newStart >= exEnd && newStart < (exEnd + BUFFER_MS);
-      const isTooCloseBefore = exStart >= newEnd && exStart < (newEnd + BUFFER_MS);
+      const exFlex =
+        existing.kind === "request" ? (FLEX_TO_MS[existing.flexibility] ?? 0) : 0;
+      const exDurationMin = existing.duration || 60;
 
-      if (isOverlapping || isTooCloseAfter || isTooCloseBefore) {
-        const fmt = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const exStartWindow = exStart - exFlex;
+      const exEndWindow = exStart + exDurationMin * 60 * 1000 + exFlex;
 
-        return `Time conflict: You already have a ride from ${existing.from} to ${existing.destination} at ${fmt(exStart)} that ends at ${fmt(exEnd)}. Please leave at least 1 hour gap after it.`;
+      if (proposedStart < exEndWindow && proposedEnd > exStartWindow) {
+        const fmt = (ts) =>
+          new Date(ts).toLocaleString("en-US", {
+            month: "short",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        return `Time conflict: You already have a ${existing.kind === "request" ? "ride request" : "ride"
+          } from ${existing.from} → ${existing.destination} on ${fmt(
+            exStart
+          )}. Please choose a time that doesn't overlap.`;
       }
     }
     return null;
@@ -634,14 +672,28 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
       if (!offerForm.timeZone) e.timeZone = "Pick a time zone";
       if (!offerForm.category && !offerForm.customCategory?.trim()) e.category = "Pick a category";
       if (Number(offerForm.availableSeats) < 1) e.availableSeats = "At least 1 seat";
+
       if (offerForm.date && offerForm.time) {
         const d = dayjs(`${offerForm.date}T${offerForm.time}:00`).toDate();
-        if (d.getTime() <= Date.now()) e.time = "Departure can't be in the past";
+        const diffMs = d.getTime() - Date.now();
+
+        if (diffMs <= 0) {
+          e.time = "Departure can't be in the past";
+        } else if (diffMs < MIN_LEAD_MS) {
+          e.time = "Departure must be at least 1 hour from now";
+        }
 
         if (!e.time) {
-          const conflictMsg = checkTimeConflict(d.toISOString(), offerForm.duration);
-          setTimeConflictMsg(conflictMsg || "");
-          if (conflictMsg) e._hasConflict = true;
+          const conflict = checkTimeConflict(
+            {
+              startMs: d.getTime(),
+              durationMin: offerForm.duration ?? 60,
+              flexMs: 0,
+            },
+            isEditMode ? (ride?._id || ride?.id || "") : ""
+          );
+          setTimeConflictMsg(conflict || "");
+          if (conflict) e._hasConflict = true;
         }
       }
     }
@@ -678,12 +730,26 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
     if (requestForm.date && requestForm.neededBy) {
       const d = dayjs(`${requestForm.date}T${requestForm.neededBy}`).toDate();
-      if (d.getTime() <= Date.now()) e.neededBy = "Needed-by time can't be in the past";
+      const diffMs = d.getTime() - Date.now();
+
+      if (diffMs <= 0) {
+        e.neededBy = "Needed-by time can't be in the past";
+      } else if (diffMs < MIN_LEAD_MS) {
+        e.neededBy = "Needed-by time must be at least 1 hour from now";
+      }
 
       if (!e.neededBy) {
-        const conflictMsg = checkTimeConflict(d.toISOString(), 60);
-        setTimeConflictMsg(conflictMsg || "");
-        if (conflictMsg) e._hasConflict = true;
+        const flexMs = FLEX_TO_MS[requestForm.flexibility] ?? 0;
+        const conflict = checkTimeConflict(
+          {
+            startMs: d.getTime(),
+            durationMin: 60, // default estimate for a request (no duration yet)
+            flexMs,
+          },
+          isEditMode ? (ride?._id || ride?.id || "") : ""
+        );
+        setTimeConflictMsg(conflict || "");
+        if (conflict) e._hasConflict = true;
       }
     }
 
@@ -762,7 +828,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
       const token = localStorage.getItem("token");
 
       if (!token) {
-        toast.error("Please log in to continue",TOASTS);
+        toast.error("Please log in to continue", TOASTS);
         return;
       }
 
@@ -776,7 +842,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
           { requestRideId: requestRide._id, offerDetails: payload },
           config
         );
-        toast.success(response.data?.message || "Your offer has been sent to the passenger",TOASTS);
+        toast.success(response.data?.message || "Your offer has been sent to the passenger", TOASTS);
         onClose();
         return;
       }
