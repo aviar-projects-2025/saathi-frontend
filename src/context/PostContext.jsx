@@ -262,15 +262,22 @@ export function PostProvider({ children }) {
     deleteOpen,
     deletePost,
   }), [openEdit, openDelete, onPostUpdated, onPostDeleted, editOpen, editPost, deleteOpen, deletePost]);
+  // ==========================================
+  // 1. FILTER SETTINGS
+  // ==========================================
 
   const FILTER_SETTINGS = {
     profanity: true,
-    email: false,       // true = remove email addresses
-    phoneNumber: false, // true = remove phone numbers (10+ digits)
+    email: false,
+    phoneNumber: false,
   };
 
-  const BAD_WORDS = [
 
+  // ==========================================
+  // 2. BAD WORDS
+  // ==========================================
+
+  const BAD_WORDS = [
     // General profanity
     "ass", "asshole", "arse", "arsehole", "bastard",
     "bitch", "bitches", "bloody", "bollocks", "bullshit",
@@ -346,16 +353,18 @@ export function PostProvider({ children }) {
     "c0ck", "p0rn",
   ];
 
-  
-  // 1. ESCAPE REGEX SPECIAL CHARACTERS
-  // ==================================
+
+  // ==========================================
+  // 3. ESCAPE REGEX SPECIAL CHARACTERS
+  // ==========================================
 
   const escapeRegex = (word) =>
     word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 
-  // 2. NORMALIZE TEXT FOR OBFUSCATION
-  // ==================================
+  // ==========================================
+  // 4. NORMALIZE TEXT
+  // ==========================================
 
   const normalizeProfanityText = (value = "") => {
     return value
@@ -371,16 +380,19 @@ export function PostProvider({ children }) {
   };
 
 
-  // 3. PROFANITY FILTER
-  // ===================
+  // ==========================================
+  // 5. PROFANITY FILTER
+  // ==========================================
 
   const sanitizeProfanity = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
 
-    const normalizedBadWords = BAD_WORDS.map(
-      (word) => normalizeProfanityText(word)
+    const normalizedBadWords = new Set(
+      BAD_WORDS.map((word) =>
+        normalizeProfanityText(word)
+      )
     );
 
     // Match complete words and phrases
@@ -399,23 +411,26 @@ export function PostProvider({ children }) {
     sanitized = sanitized.replace(
       /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
       (word) => {
-        const normalized = normalizeProfanityText(word);
+        const normalized =
+          normalizeProfanityText(word);
 
-        return normalizedBadWords.includes(normalized)
+        return normalizedBadWords.has(normalized)
           ? ""
           : word;
       }
     );
 
-    // Clean extra spaces
+    // Clean spaces but preserve spaces between words
     return sanitized
       .replace(/[ \t]{2,}/g, " ")
       .replace(/ *\n */g, "\n")
-      .trim();
+      .replace(/\n{3,}/g, "\n\n");
   };
 
-  // 4. EMAIL FILTER
-  // ===============
+
+  // ==========================================
+  // 6. EMAIL FILTER
+  // ==========================================
 
   const sanitizeEmail = (value = "") => {
     if (!value) return "";
@@ -426,8 +441,10 @@ export function PostProvider({ children }) {
     );
   };
 
-  // 5. PHONE NUMBER FILTER
-  // ======================
+
+  // ==========================================
+  // 7. PHONE NUMBER FILTER
+  // ==========================================
 
   const sanitizePhoneNumber = (value = "") => {
     if (!value) return "";
@@ -443,25 +460,23 @@ export function PostProvider({ children }) {
   };
 
 
-  // 6. COMBINED SANITIZATION
-  // ========================
+  // ==========================================
+  // 8. COMBINED SANITIZATION
+  // ==========================================
 
   const sanitizeNotes = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
 
-    // Profanity filter
     if (FILTER_SETTINGS.profanity) {
       sanitized = sanitizeProfanity(sanitized);
     }
 
-    // Email filter
     if (FILTER_SETTINGS.email) {
       sanitized = sanitizeEmail(sanitized);
     }
 
-    // Phone number filter
     if (FILTER_SETTINGS.phoneNumber) {
       sanitized = sanitizePhoneNumber(sanitized);
     }
@@ -528,7 +543,9 @@ export function PostProvider({ children }) {
             margin="dense"
             label={editPost?.title ? "Details" : "Description"}
             value={editDesc}
-            onChange={(e) => setEditDesc(sanitizeNotes(e.target.value))}
+            onChange={(e) => {
+              setEditDesc(sanitizeNotes(e.target.value));
+            }}
           />
 
           {editPreview && (

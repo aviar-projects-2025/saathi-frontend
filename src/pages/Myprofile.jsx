@@ -371,10 +371,10 @@ const MyProfileSettings = () => {
               </Box>
             </Row>
 
-            <Divider sx={{ borderColor: BORDER }} />
+            {/* <Divider sx={{ borderColor: BORDER }} /> */}
 
             {/* Email Row */}
-            <Row sx={{ py: 1.5 }}>
+            {/* <Row sx={{ py: 1.5 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 500, color: TEXT_PRIMARY }}>
                   Email
@@ -386,7 +386,7 @@ const MyProfileSettings = () => {
               <Typography sx={{ fontSize: 14, color: TEXT_MUTED, flexShrink: 0 }}>
                 {currentUser?.email || "Not provided"}
               </Typography>
-            </Row>
+            </Row> */}
           </Stack>
         </Section>
 
