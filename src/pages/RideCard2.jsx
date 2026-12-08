@@ -320,7 +320,7 @@ export default function RideList({ ride, onIcanHelp }) {
   if (ride.travelStatus === "Cancelled") return null;
 
 
-  console.log("ride", ride)
+  // console.log("ride", ride)
 
   const TrustLine = ({
     invitedBy,
@@ -522,7 +522,7 @@ export default function RideList({ ride, onIcanHelp }) {
             overflow: "hidden",
           }}
         >
-          {console.log(user, 'user')}
+          {/* {console.log(user, 'user')} */}
           <ProtectedAvatar
             src={userProfile || ""}
             alt={userName}
@@ -570,10 +570,10 @@ export default function RideList({ ride, onIcanHelp }) {
             {console.log(ride, 'rider')}
 
             <TrustLine
-              invitedBy={ride.createdBy.referredBy.firstName + " " + ride.createdBy.referredBy.lastName}
+              invitedBy={ride?.createdBy?.referredBy ? ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName : undefined}
               ridesGiven={
                 (ride?.createdBy?.completedRideCount || 0) > 0
-                  ? ride.createdBy.completedRideCount
+                  ? ride?.createdBy?.completedRideCount
                   : "New Member"
               }
               rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
