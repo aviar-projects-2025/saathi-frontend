@@ -275,7 +275,6 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
         >
           ·
         </Typography>
-
         {/* Ride and Rating details */}
         <Box
           sx={{
@@ -318,7 +317,9 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
                 lineHeight: 1.3,
               }}
             >
-              {ridesGiven} rides taken
+              {ridesGiven === "New Member"
+                ? "New Member"
+                : `${ridesGiven} rides taken`}
             </Typography>
           </Box>
 
@@ -395,11 +396,18 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             </ProtectedAvatar>
             <Box sx={{ minWidth: 0 }}>
               <Typography noWrap sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.82rem", sm: "0.9rem" }, color: TOKENS.ink }}>{firstName} {lastName}</Typography>
+
+              {console.log(request, 'request')}
+
               <TrustLine
-                invitedBy={"Sakthivel A"}
-                ridesGiven={request?.createdBy?.totalRides || 12}
-                rating={request?.createdBy?.ratingAvg || 0}
-                reviewCount={request?.createdBy?.ratingCount || 0}
+                invitedBy={request?.requestedBy?.referredBy?.firstName + " " + request?.requestedBy?.referredBy?.lastName}
+                ridesGiven={
+                  (request?.requestedBy?.completedRideCount || 0) > 0
+                    ? request.requestedBy.completedRideCount
+                    : "New Member"
+                }
+                rating={Number(request?.requestedBy?.ratingAvg || 0).toFixed(1)}
+                reviewCount={request?.requestedBy?.ratingCount || 0}
               />
               <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 0.3 }}>
                 <EventSeatIcon sx={{ fontSize: { xs: 12, sm: 13 }, color: TOKENS.inkSoft }} />

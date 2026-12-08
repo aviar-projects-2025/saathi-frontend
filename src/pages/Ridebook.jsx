@@ -28,6 +28,7 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import ProtectedAvatar from "../components/ProtectedAvatar";
+import { formatDate } from "../utils/formatDate";
 
 const ORANGE = "#FF9933";
 const ORANGE_DIVIDER = "rgba(255,153,51,0.2)";
@@ -507,7 +508,6 @@ export default function Ridebook({
     (member) => !(member.isSelf && isSelfAlreadyConfirmed)
   );
 
-  console.log("currentUser", ride);
 
   const TrustLine = ({
     invitedBy,
@@ -897,11 +897,23 @@ return (
 
           {/* Row 2: Trust info */}
           <Box sx={{ minWidth: 0 }}>
-            <TrustLine
+            {/* <TrustLine
               invitedBy={"Sakthivel Ayyanar"}
               ridesGiven={ride?.createdBy?.totalRides || 12}
               // rating={ride?.createdBy?.ratingAvg || 0}
-              memberSince={" 10 / 2025"}
+             
+            /> */}
+            
+            <TrustLine
+              invitedBy={ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName}
+              ridesGiven={
+                (ride?.createdBy?.completedRideCount || 0) > 0
+                  ? ride?.createdBy?.completedRideCount
+                  : "New Member"
+              }
+              // rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
+              // reviewCount={ride?.createdBy?.ratingCount || 0}
+               memberSince={formatDate(currentUser?.createdAt)}
             />
           </Box>
         </Box>

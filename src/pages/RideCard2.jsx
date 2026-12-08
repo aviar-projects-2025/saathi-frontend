@@ -322,8 +322,6 @@ export default function RideList({ ride, onIcanHelp }) {
 
   console.log("ride", ride)
 
-
-
   const TrustLine = ({
     invitedBy,
     ridesGiven,
@@ -500,7 +498,6 @@ export default function RideList({ ride, onIcanHelp }) {
   };
 
 
-
   return (
     <>
       <Box sx={{ width: "100%", mb: { xs: 0.75, sm: 1, md: 1.25 } }}>
@@ -570,10 +567,16 @@ export default function RideList({ ride, onIcanHelp }) {
               {subtitle}
             </Typography>
 
+            {console.log(ride, 'rider')}
+
             <TrustLine
-              invitedBy={"Sakthivel A"}
-              ridesGiven={ride?.createdBy?.totalRides || 12}
-              rating={ride?.createdBy?.ratingAvg || 0}
+              invitedBy={ride.createdBy.referredBy.firstName + " " + ride.createdBy.referredBy.lastName}
+              ridesGiven={
+                (ride?.createdBy?.completedRideCount || 0) > 0
+                  ? ride.createdBy.completedRideCount
+                  : "New Member"
+              }
+              rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
               reviewCount={ride?.createdBy?.ratingCount || 0}
             />
 
