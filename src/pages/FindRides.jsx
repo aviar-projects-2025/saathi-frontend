@@ -221,6 +221,8 @@ const WELCOME_FEATURES = [
   { icon: "👥", title: "Invite Friends", description: "Share your referral link with people you trust." },
 ];
 
+// Welcome banner
+
 const WelcomeBanner = ({
   firstName,
   onPostRide,
@@ -276,8 +278,10 @@ const WelcomeBanner = ({
       <Box
         sx={{
           p: { xs: 2, sm: 2.5, md: 3 },
-          pr: { xs: 5.5, sm: 6, md: 7 }, // keep text clear of the dismiss button
+          pt: { xs: 5.5, sm: 2.5, md: 3 }, // mobile: space below the close button
+          pr: { xs: 2, sm: 6, md: 7 }, // larger screens: keep text clear of it
           boxSizing: "border-box",
+          textAlign: { xs: "center", sm: "left" },
         }}
       >
         <Box sx={{ mb: { xs: 1, sm: 1.5 } }}>
@@ -301,6 +305,7 @@ const WelcomeBanner = ({
               lineHeight: { xs: 1.6, sm: 1.7 },
               mt: 0.75,
               maxWidth: 750,
+              mx: { xs: "auto", sm: 0 },
             }}
           >
             Saathi is a trusted community rideshare app built exclusively for our
@@ -328,8 +333,9 @@ const WelcomeBanner = ({
               key={item.title}
               sx={{
                 display: "flex",
-                alignItems: "flex-start",
-                gap: { xs: 1, sm: 1.25 },
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "center", sm: "flex-start" },
+                gap: { xs: 0.5, sm: 1.25 },
                 minWidth: 0,
                 p: { xs: 1.25, sm: 1.5 },
                 borderRadius: 2,
@@ -358,8 +364,8 @@ const WelcomeBanner = ({
             display: "flex",
             flexDirection: { xs: "column", sm: "row" },
             flexWrap: "wrap",
-            alignItems: { xs: "stretch", sm: "center" },
-            justifyContent: "flex-start",
+            alignItems: { xs: "center", sm: "stretch" },
+            justifyContent: { xs: "center", sm: "flex-start" },
             gap: { xs: 1, sm: 1.25 },
             width: "100%",
           }}
@@ -399,6 +405,7 @@ const WelcomeBanner = ({
     </Paper>
   );
 };
+
 
 /* ─────────── Main page ─────────── */
 export default function FindRides() {
@@ -457,7 +464,7 @@ export default function FindRides() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      console.log(res,'res')
+      console.log(res, 'res')
 
       const body = res?.data || {};
       const newRides = Array.isArray(body.data) ? body.data : [];

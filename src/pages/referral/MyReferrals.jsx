@@ -1001,13 +1001,13 @@ ${shareLink}`;
                 {historyTitle}
               </Typography>
 
-              {approvedCount > 0 && (
+              {/* {approvedCount > 0 && (
                 <Box sx={countBadgeSx(GREEN)}>{approvedCount}</Box>
               )}
 
               {rejectedCount > 0 && (
                 <Box sx={countBadgeSx(RED)}>{rejectedCount}</Box>
-              )}
+              )} */}
             </Stack>
           </AccordionSummary>
 
