@@ -55,6 +55,10 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import ProfileModal from "./Avatar";
 
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
+
 import ToastConfig from "../components/ToastConfig";
 
 const TOKENS = {
@@ -197,6 +201,184 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const isRejectAll = confirmState.action === "reject" && approvedSeats > 0;
   const isRejectOnlyPending = confirmState.action === "reject" && approvedSeats === 0;
 
+  const TrustLine = ({
+    invitedBy,
+    ridesGiven,
+    rating,
+    reviewCount,
+  }) => {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          flexWrap: "nowrap",
+          gap: { xs: 0.35, sm: 0.5 },
+          // px: { xs: 0.5, sm: 0.8 },
+          py: 0.4,
+          width: "fit-content",
+          maxWidth: "100%",
+          minWidth: 0,
+          overflow: "hidden",
+          borderRadius: 2,
+        }}
+      >
+        {/* Trust / Invitation */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.4,
+            flexShrink: 0,
+          }}
+        >
+          <ShieldOutlinedIcon
+            sx={{
+              fontSize: {
+                xs: 11,
+                sm: 12,
+                md: 13,
+              },
+              color: "#39834D",
+              flexShrink: 0,
+            }}
+          />
+
+          <Typography
+            sx={{
+              fontSize: {
+                xs: "0.57rem",
+                sm: "0.62rem",
+                md: "0.68rem",
+              },
+              fontWeight: 600,
+              color: "#327447",
+              whiteSpace: "nowrap",
+              lineHeight: 1.3,
+            }}
+          >
+            Invited by {invitedBy}
+          </Typography>
+        </Box>
+
+        {/* Separator */}
+        <Typography
+          sx={{
+            fontSize: {
+              xs: "0.58rem",
+              sm: "0.65rem",
+            },
+            color: "#A0A8B0",
+            flexShrink: 0,
+          }}
+        >
+          ·
+        </Typography>
+        {/* Ride and Rating details */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "nowrap",
+            gap: { xs: 0.5, sm: 0.8 },
+            flexShrink: 0,
+          }}
+        >
+          {/* Rides */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.3,
+              flexShrink: 0,
+            }}
+          >
+            <DirectionsCarOutlinedIcon
+              sx={{
+                fontSize: {
+                  xs: 11,
+                  sm: 12,
+                  md: 13,
+                },
+                color: "#64748B",
+              }}
+            />
+
+            <Typography
+              sx={{
+                fontSize: {
+                  xs: "0.57rem",
+                  sm: "0.62rem",
+                  md: "0.68rem",
+                },
+                color: "#64748B",
+                whiteSpace: "nowrap",
+                lineHeight: 1.3,
+              }}
+            >
+              {ridesGiven === "New Member"
+                ? "New Member"
+                : `${ridesGiven} rides taken`}
+            </Typography>
+          </Box>
+
+          <Typography
+            sx={{
+              fontSize: {
+                xs: "0.58rem",
+                sm: "0.65rem",
+              },
+              color: "#A0A8B0",
+              flexShrink: 0,
+            }}
+          >
+            ·
+          </Typography>
+
+          {/* Rating */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.2,
+              flexShrink: 0,
+            }}
+          >
+            <StarRoundedIcon
+              sx={{
+                fontSize: {
+                  xs: 11,
+                  sm: 12,
+                  md: 13,
+                },
+                color: "#D69A19",
+              }}
+            />
+
+            <Typography
+              sx={{
+                fontSize: {
+                  xs: "0.57rem",
+                  sm: "0.62rem",
+                  md: "0.68rem",
+                },
+                fontWeight: 600,
+                color: "#8A6515",
+                whiteSpace: "nowrap",
+                lineHeight: 1.3,
+              }}
+            >
+              {rating} ({reviewCount})
+            </Typography>
+          </Box>
+        </Box>
+      </Box>
+    );
+  };
+
+  console.log("PassengerStub render", { request });
+
   return (
     <>
       <Box sx={{ position: "relative", borderRadius: 1.5, bgcolor: "background.default", border: `1px solid ${TOKENS.line}`, overflow: "hidden" }}>
@@ -214,6 +396,19 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             </ProtectedAvatar>
             <Box sx={{ minWidth: 0 }}>
               <Typography noWrap sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.82rem", sm: "0.9rem" }, color: TOKENS.ink }}>{firstName} {lastName}</Typography>
+
+              {console.log(request, 'request')}
+
+              <TrustLine
+                invitedBy={request?.requestedBy?.referredBy?.firstName + " " + request?.requestedBy?.referredBy?.lastName}
+                ridesGiven={
+                  (request?.requestedBy?.completedRideCount || 0) > 0
+                    ? request.requestedBy.completedRideCount
+                    : "New Member"
+                }
+                rating={Number(request?.requestedBy?.ratingAvg || 0).toFixed(1)}
+                reviewCount={request?.requestedBy?.ratingCount || 0}
+              />
               <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 0.3 }}>
                 <EventSeatIcon sx={{ fontSize: { xs: 12, sm: 13 }, color: TOKENS.inkSoft }} />
                 <Typography sx={{ fontFamily: TOKENS.monoFont, fontSize: { xs: "0.64rem", sm: "0.7rem" }, color: TOKENS.inkSoft }}>Approved Seats × {approvedSeats}</Typography>
@@ -229,7 +424,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             </Box>
           </Stack>
 
-          <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0, display: "flex", alignItems: "center" }}>
+          <Stack direction="row" spacing={0.7} sx={{ flexShrink: 0, display: "flex", alignItems: "center" }}>
             {isPending ? (
               dense ? (
                 <>
@@ -242,8 +437,8 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
                 </>
               ) : (
                 <>
-                  <Button size="small" onClick={(e) => askConfirm("approve", e)} disabled={isBusy} sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.68rem", sm: "0.75rem" }, color: TOKENS.green, bgcolor: TOKENS.greenSoft, borderRadius: 5, px: { xs: 1, sm: 1.4 }, "&:hover": { bgcolor: TOKENS.green, color: "#fff" } }}>{isApproveBusy ? "Approving..." : "Approve"}</Button>
-                  <Button size="small" onClick={(e) => askConfirm("reject", e)} disabled={isBusy} sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.68rem", sm: "0.75rem" }, color: TOKENS.red, bgcolor: TOKENS.redSoft, borderRadius: 5, px: { xs: 1, sm: 1.4 }, "&:hover": { bgcolor: TOKENS.red, color: "#fff" } }}>{isRejectBusy ? "Rejecting..." : "Reject"}</Button>
+                  <Button size="small" onClick={(e) => askConfirm("approve", e)} disabled={isBusy} sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.68rem", sm: "0.75rem" }, color: TOKENS.green, bgcolor: TOKENS.greenSoft, borderRadius: 5, px: { xs: 1, sm: 1.2 }, "&:hover": { bgcolor: TOKENS.green, color: "#fff" } }}>{isApproveBusy ? "Approving..." : "Approve"}</Button>
+                  <Button size="small" onClick={(e) => askConfirm("reject", e)} disabled={isBusy} sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.68rem", sm: "0.75rem" }, color: TOKENS.red, bgcolor: TOKENS.redSoft, borderRadius: 5, px: { xs: 1, sm: 1.2 }, "&:hover": { bgcolor: TOKENS.red, color: "#fff" } }}>{isRejectBusy ? "Rejecting..." : "Reject"}</Button>
                 </>
               )
             ) : v?.label ? (

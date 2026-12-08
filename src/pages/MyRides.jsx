@@ -391,6 +391,8 @@ function RideCard({
         </Box>
       </Box>
 
+      {console.log(ride,'ride')}
+
       {detailsOpen && (
         <RideDetailsModal
           isCurrentRide={isCurrentRide}

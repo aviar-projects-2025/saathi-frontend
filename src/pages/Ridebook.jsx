@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
+  Avatar,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -18,10 +19,16 @@ import Api from "../Api";
 import { toast } from "react-toastify";
 import { useUser } from "../context/userConetext";
 import AddCircleOutlineIcon from "@mui/icons-material/Add";
-import { Chip, Stack, Avatar } from "@mui/material";
+import { Chip, Stack } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import RemoveCircle from "@mui/icons-material/RemoveCircle";
 import ToastConfig from "../components/ToastConfig";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import ProtectedAvatar from "../components/ProtectedAvatar";
+import { formatDate } from "../utils/formatDate";
 
 const ORANGE = "#FF9933";
 const ORANGE_DIVIDER = "rgba(255,153,51,0.2)";
@@ -367,11 +374,10 @@ export default function Ridebook({
               hour: "2-digit",
               minute: "2-digit",
             });
-          return `This ride overlaps with your existing ${
-            other.kind === "request" ? "ride request" : "ride"
-          } from ${other.from} → ${other.destination} on ${fmt(
-            exStart
-          )}. Please cancel or reschedule before requesting this one.`;
+          return `This ride overlaps with your existing ${other.kind === "request" ? "ride request" : "ride"
+            } from ${other.from} → ${other.destination} on ${fmt(
+              exStart
+            )}. Please cancel or reschedule before requesting this one.`;
         }
       }
       return null;
@@ -502,264 +508,253 @@ export default function Ridebook({
     (member) => !(member.isSelf && isSelfAlreadyConfirmed)
   );
 
-  return (
-    <Dialog
-      open={open}
-      onClose={(event, reason) => {
-        if (reason === "backdropClick") return;
-        onClose();
-      }}
-      fullWidth
-      maxWidth="sm"
-      PaperProps={{
-        sx: { borderRadius: isMobile ? 0 : 4, m: isMobile ? 0 : 2, width: "100%" },
-      }}
-    >
-      <DialogTitle
+
+  const TrustLine = ({
+    invitedBy,
+    ridesGiven = 0,
+    memberSince,
+  }) => {
+
+    const textStyle = {
+      fontSize: {
+        xs: "0.48rem",
+        sm: "0.58rem",
+        md: "0.65rem",
+      },
+      color: "#64748B",
+      whiteSpace: "nowrap",
+      lineHeight: 1.2,
+    };
+
+    const iconStyle = {
+      fontSize: {
+        xs: 9,
+        sm: 11,
+        md: 12,
+      },
+      flexShrink: 0,
+    };
+
+    return (
+      <Box
         sx={{
           display: "flex",
-          justifyContent: "space-between",
           alignItems: "center",
-          fontSize: { xs: "1rem", sm: "1.25rem" },
-          fontWeight: 700,
-          letterSpacing: "-0.01em",
-          fontFamily: "'Inter', 'Poppins', sans-serif",
-          py: { xs: 1.75, sm: 2.25 },
-          px: { xs: 2.5, sm: 3 },
-          bgcolor: "#FFF8F0",
-          borderBottom: `1px solid ${ORANGE_DIVIDER}`,
-        }}
-      >
-        {titleText}
-        <IconButton
-          onClick={onClose}
-          size={isMobile ? "small" : "medium"}
-          sx={{ bgcolor: "rgba(0,0,0,0.04)", "&:hover": { bgcolor: "rgba(0,0,0,0.08)" } }}
-        >
-          <CloseIcon sx={{ fontSize: { xs: 18, sm: 20 } }} />
-        </IconButton>
-      </DialogTitle>
-
-      <DialogContent
-        sx={{
-          px: { xs: 2.5, sm: 3 },
-          pt: "20px !important",
-          pb: 3,
+          flexWrap: "nowrap",
+          gap: { xs: 0.35, sm: 0.7 },
           width: "100%",
-          maxWidth: "100%",
-          boxSizing: "border-box",
-          overflowX: "hidden",
+          minWidth: 0,
+          overflow: "hidden",
+          whiteSpace: "nowrap",
         }}
       >
+        {/* Invited By */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
+          <ShieldOutlinedIcon sx={{ ...iconStyle, color: "#39834D" }} />
+          <Typography sx={{ ...textStyle, color: "#327447" }}>
+            Invited by {invitedBy}
+          </Typography>
+        </Box>
+
+        <Typography sx={{ ...textStyle, flexShrink: 0 }}>·</Typography>
+
+        {/* Rides */ }
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
+          <DirectionsCarOutlinedIcon sx={{ ...iconStyle, color: "#64748B" }} />
+          <Typography sx={textStyle}>
+            {ridesGiven} rides given
+          </Typography>
+        </Box>
+
+        <Typography sx={{ ...textStyle, flexShrink: 0 }}>·</Typography>
+
+    {/* Member Since */ }
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
+      <CalendarMonthOutlinedIcon sx={{ ...iconStyle, color: "#64748B" }} />
+      <Typography sx={textStyle}>
+        Member since : {memberSince}
+      </Typography>
+    </Box>
+      </Box >
+    );
+};
+
+return (
+  <Dialog
+    open={open}
+    onClose={(event, reason) => {
+      if (reason === "backdropClick") return;
+      onClose();
+    }}
+    fullWidth
+    maxWidth="sm"
+    PaperProps={{
+      sx: { borderRadius: isMobile ? 0 : 4, m: isMobile ? 0 : 2, width: "100%" },
+    }}
+  >
+    <DialogTitle
+      sx={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        fontSize: { xs: "1rem", sm: "1.25rem" },
+        fontWeight: 700,
+        letterSpacing: "-0.01em",
+        fontFamily: "'Inter', 'Poppins', sans-serif",
+        py: { xs: 1.75, sm: 2.25 },
+        px: { xs: 2.5, sm: 3 },
+        bgcolor: "#FFF8F0",
+        borderBottom: `1px solid ${ORANGE_DIVIDER}`,
+      }}
+    >
+      {titleText}
+      <IconButton
+        onClick={onClose}
+        size={isMobile ? "small" : "medium"}
+        sx={{ bgcolor: "rgba(0,0,0,0.04)", "&:hover": { bgcolor: "rgba(0,0,0,0.08)" } }}
+      >
+        <CloseIcon sx={{ fontSize: { xs: 18, sm: 20 } }} />
+      </IconButton>
+    </DialogTitle>
+
+    <DialogContent
+      sx={{
+        px: { xs: 2.5, sm: 3 },
+        pt: "20px !important",
+        pb: 3,
+        width: "100%",
+        maxWidth: "100%",
+        boxSizing: "border-box",
+        overflowX: "hidden",
+      }}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 2,
+          mb: 3,
+          p: 1.5,
+          borderRadius: 2.5,
+          bgcolor: "#FAFAFA",
+          border: "1px solid #EEE",
+          width: "100%",
+          maxWidth: { xs: "100%", sm: 600, md: 700 },
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        <Typography
+          sx={{
+            fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
+            fontWeight: 600,
+            fontFamily: "'Inter', sans-serif",
+            color: "#333",
+            minWidth: 0,
+            width: "100%",
+            maxWidth: "100%",
+            whiteSpace: "normal",
+            overflow: "visible",
+            textOverflow: "clip",
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
+          }}
+        >
+          {ride?.from || "—"}
+        </Typography>
+
+        <ArrowForwardIcon sx={{ fontSize: 16, color: ORANGE, flexShrink: 0 }} />
+
+        <Typography
+          sx={{
+            fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
+            fontWeight: 600,
+            fontFamily: "'Inter', sans-serif",
+            color: "#333",
+            minWidth: 0,
+            width: "100%",
+            maxWidth: "100%",
+            whiteSpace: "normal",
+            overflow: "visible",
+            textOverflow: "clip",
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
+          }}
+        >
+          {ride?.destination || "—"}
+        </Typography>
+      </Box>
+
+      {!isFlight && (
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
-            gap: 2,
-            mb: 3,
-            p: 1.5,
+            justifyContent: "space-between",
+            mb: 2.5,
+            px: 2,
+            py: 1.25,
             borderRadius: 2.5,
-            bgcolor: "#FAFAFA",
-            border: "1px solid #EEE",
-            width: "100%",
-            maxWidth: { xs: "100%", sm: 600, md: 700 },
-            boxSizing: "border-box",
-            overflow: "hidden",
+            bgcolor: "#FFF3E6",
           }}
         >
           <Typography
             sx={{
-              fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
+              fontSize: { xs: "0.75rem", sm: "0.85rem" },
               fontWeight: 600,
               fontFamily: "'Inter', sans-serif",
-              color: "#333",
-              minWidth: 0,
-              width: "100%",
-              maxWidth: "100%",
-              whiteSpace: "normal",
-              overflow: "visible",
-              textOverflow: "clip",
-              overflowWrap: "anywhere",
-              wordBreak: "break-word",
+              color: "#7A4A00",
             }}
           >
-            {ride?.from || "—"}
+            Available Seats
           </Typography>
-
-          <ArrowForwardIcon sx={{ fontSize: 16, color: ORANGE, flexShrink: 0 }} />
-
-          <Typography
+          <Chip
+            label={`${Math.max(
+              Number(ride?.availableSeats || 0) -
+              pendingSeatsByMe -
+              (isEditMode ? newMembers.length : requestData.members.length),
+              0
+            )}`}
+            size="small"
             sx={{
-              fontSize: { xs: "0.6rem", sm: "0.7rem", md: "0.8rem", lg: "0.9rem" },
-              fontWeight: 600,
+              bgcolor: ORANGE,
+              color: "#fff",
+              fontWeight: 700,
+              fontSize: "0.75rem",
               fontFamily: "'Inter', sans-serif",
-              color: "#333",
-              minWidth: 0,
-              width: "100%",
-              maxWidth: "100%",
-              whiteSpace: "normal",
-              overflow: "visible",
-              textOverflow: "clip",
-              overflowWrap: "anywhere",
-              wordBreak: "break-word",
             }}
-          >
-            {ride?.destination || "—"}
-          </Typography>
+          />
         </Box>
+      )}
 
-        {!isFlight && (
-          <Box
+      {isEditMode && existingMembers.length > 0 && (
+        <>
+          <Typography
             sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              mb: 2.5,
-              px: 2,
-              py: 1.25,
-              borderRadius: 2.5,
-              bgcolor: "#FFF3E6",
+              fontSize: "0.7rem",
+              fontWeight: 700,
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+              color: "text.secondary",
+              mb: 1.25,
+              fontFamily: "'Inter', sans-serif",
             }}
           >
-            <Typography
-              sx={{
-                fontSize: { xs: "0.75rem", sm: "0.85rem" },
-                fontWeight: 600,
-                fontFamily: "'Inter', sans-serif",
-                color: "#7A4A00",
-              }}
-            >
-              Available Seats
-            </Typography>
-            <Chip
-              label={`${Math.max(
-                Number(ride?.availableSeats || 0) -
-                  pendingSeatsByMe -
-                  (isEditMode ? newMembers.length : requestData.members.length),
-                0
-              )}`}
-              size="small"
-              sx={{
-                bgcolor: ORANGE,
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: "0.75rem",
-                fontFamily: "'Inter', sans-serif",
-              }}
-            />
-          </Box>
-        )}
+            Confirmed Members
+          </Typography>
 
-        {isEditMode && existingMembers.length > 0 && (
-          <>
-            <Typography
-              sx={{
-                fontSize: "0.7rem",
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                color: "text.secondary",
-                mb: 1.25,
-                fontFamily: "'Inter', sans-serif",
-              }}
-            >
-              Confirmed Members
-            </Typography>
-
-            <Stack spacing={1.25} sx={{ mb: 3 }}>
-              {existingMembers.map((member, index) => (
-                <Box
-                  key={`existing-${index}`}
-                  sx={{
-                    display: "flex",
-                    gap: 1.25,
-                    alignItems: "center",
-                    p: 1.25,
-                    borderRadius: 2.5,
-                    border: "1px solid #E0F2E0",
-                    bgcolor: GREEN_BG,
-                  }}
-                >
-                  <Avatar
-                    sx={{
-                      width: 30,
-                      height: 30,
-                      fontSize: "0.8rem",
-                      fontWeight: 700,
-                      bgcolor: GREEN_AVATAR_BG,
-                      color: GREEN_AVATAR_TEXT,
-                    }}
-                  >
-                    {index + 1}
-                  </Avatar>
-                  <Typography
-                    sx={{
-                      flex: 1,
-                      fontSize: "0.85rem",
-                      fontFamily: "'Inter', sans-serif",
-                      fontWeight: 500,
-                      color: "#333",
-                    }}
-                  >
-                    {member.name}
-                  </Typography>
-                  <Typography
-                    sx={{
-                      width: 56,
-                      textAlign: "center",
-                      fontSize: "0.85rem",
-                      fontFamily: "'Inter', sans-serif",
-                      color: "#666",
-                    }}
-                  >
-                    {member.age}
-                  </Typography>
-                  <Chip
-                    label="Confirmed"
-                    size="small"
-                    sx={{
-                      bgcolor: "#4CAF50",
-                      color: "#fff",
-                      fontWeight: 600,
-                      fontSize: "0.65rem",
-                    }}
-                  />
-                </Box>
-              ))}
-            </Stack>
-          </>
-        )}
-
-        <Typography
-          sx={{
-            fontSize: "0.7rem",
-            fontWeight: 700,
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: "text.secondary",
-            mb: 1.25,
-            fontFamily: "'Inter', sans-serif",
-          }}
-        >
-          {isEditMode ? "Requested Members" : "Traveling Members"}
-        </Typography>
-
-        <Stack spacing={1.25}>
-          {visibleMembers.map((member) => {
-            const index = member.originalIndex;
-            const isLockedSelfSlot = member.isSelf;
-            return (
+          <Stack spacing={1.25} sx={{ mb: 3 }}>
+            {existingMembers.map((member, index) => (
               <Box
-                key={index}
+                key={`existing-${index}`}
                 sx={{
                   display: "flex",
                   gap: 1.25,
-                  alignItems: "flex-start",
-                  p: { xs: 1.25, sm: 1.5 },
+                  alignItems: "center",
+                  p: 1.25,
                   borderRadius: 2.5,
-                  border: "1px solid #EEE",
-                  bgcolor: "#FCFCFC",
-                  "&:hover": { borderColor: ORANGE },
+                  border: "1px solid #E0F2E0",
+                  bgcolor: GREEN_BG,
                 }}
               >
                 <Avatar
@@ -768,266 +763,446 @@ export default function Ridebook({
                     height: 30,
                     fontSize: "0.8rem",
                     fontWeight: 700,
-                    bgcolor: "#FFE3C2",
-                    color: "#8A5200",
-                    mt: 0.5,
+                    bgcolor: GREEN_AVATAR_BG,
+                    color: GREEN_AVATAR_TEXT,
                   }}
                 >
                   {index + 1}
                 </Avatar>
+                <Typography
+                  sx={{
+                    flex: 1,
+                    fontSize: "0.85rem",
+                    fontFamily: "'Inter', sans-serif",
+                    fontWeight: 500,
+                    color: "#333",
+                  }}
+                >
+                  {member.name}
+                </Typography>
+                <Typography
+                  sx={{
+                    width: 56,
+                    textAlign: "center",
+                    fontSize: "0.85rem",
+                    fontFamily: "'Inter', sans-serif",
+                    color: "#666",
+                  }}
+                >
+                  {member.age}
+                </Typography>
+                <Chip
+                  label="Confirmed"
+                  size="small"
+                  sx={{
+                    bgcolor: "#4CAF50",
+                    color: "#fff",
+                    fontWeight: 600,
+                    fontSize: "0.65rem",
+                  }}
+                />
+              </Box>
+            ))}
+          </Stack>
+        </>
+      )}
 
+      <Typography
+        sx={{
+          fontSize: "0.7rem",
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "text.secondary",
+          mb: 1.25,
+          fontFamily: "'Inter', sans-serif",
+        }}
+      >
+        {isEditMode ? "Requested Members" : "Traveling Members"}
+      </Typography>
+
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          backgroundColor: "#FFF7ED",
+          border: "1px solid #FED7AA",
+          borderRadius: 2,
+          p: 1,
+          mb: 2,
+          minWidth: 0,
+        }}
+      >
+        {/* LEFT: Avatar */}
+        <ProtectedAvatar
+          src={ride?.createdBy?.profileImageUrl || ""}
+          sx={{
+            width: 38,
+            height: 38,
+            fontSize: "0.85rem",
+            flexShrink: 0,
+          }}
+        >
+          {ride?.createdBy?.firstName?.[0]}
+        </ProtectedAvatar>
+
+        {/* RIGHT: Two rows */}
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.3,
+            minWidth: 0,
+            flex: 1,
+          }}
+        >
+          {/* Row 1: Name · Rating */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.6,
+              minWidth: 0,
+              flexWrap: "wrap",
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: "0.85rem",
+                fontWeight: 700,
+                color: "#263238",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {ride?.createdBy?.firstName} {ride?.createdBy?.lastName}
+            </Typography>
+
+            <Typography sx={{ fontSize: "0.7rem", color: "#A0A8B0" }}>
+              ·
+            </Typography>
+
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+              <StarRoundedIcon sx={{ fontSize: 14, color: "#D69A19" }} />
+              <Typography
+                sx={{ fontSize: "0.7rem", fontWeight: 600, color: "#8A6515" }}
+              >
+                {ride?.createdBy?.ratingAvg || 0}
+              </Typography>
+              <Typography sx={{ fontSize: "0.65rem", color: "#8A6515" }}>
+                ({ride?.createdBy?.ratingCount || 0})
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Row 2: Trust info */}
+          <Box sx={{ minWidth: 0 }}>
+            {/* <TrustLine
+              invitedBy={"Sakthivel Ayyanar"}
+              ridesGiven={ride?.createdBy?.totalRides || 12}
+              // rating={ride?.createdBy?.ratingAvg || 0}
+             
+            /> */}
+            
+            <TrustLine
+              invitedBy={ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName}
+              ridesGiven={
+                (ride?.createdBy?.completedRideCount || 0) > 0
+                  ? ride?.createdBy?.completedRideCount
+                  : "New Member"
+              }
+              // rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
+              // reviewCount={ride?.createdBy?.ratingCount || 0}
+               memberSince={formatDate(currentUser?.createdAt)}
+            />
+          </Box>
+        </Box>
+      </Box>
+
+      <Stack spacing={1.25}>
+        {visibleMembers.map((member) => {
+          const index = member.originalIndex;
+          const isLockedSelfSlot = member.isSelf;
+          return (
+            <Box
+              key={index}
+              sx={{
+                display: "flex",
+                gap: 1.25,
+                alignItems: "flex-start",
+                p: { xs: 1.25, sm: 1.5 },
+                borderRadius: 2.5,
+                border: "1px solid #EEE",
+                bgcolor: "#FCFCFC",
+                "&:hover": { borderColor: ORANGE },
+              }}
+            >
+              <Avatar
+                sx={{
+                  width: 30,
+                  height: 30,
+                  fontSize: "0.8rem",
+                  fontWeight: 700,
+                  bgcolor: "#FFE3C2",
+                  color: "#8A5200",
+                  mt: 0.5,
+                }}
+              >
+                {index + 1}
+              </Avatar>
+
+              <TextField
+                placeholder="Full name"
+                fullWidth
+                size="small"
+                variant="standard"
+                InputProps={{ disableUnderline: true }}
+                value={
+                  isLockedSelfSlot
+                    ? `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim()
+                    : member.name
+                }
+                disabled={isLockedSelfSlot}
+                error={!isLockedSelfSlot && !!memberErrors[index]?.name}
+                helperText={
+                  !isLockedSelfSlot && memberErrors[index]?.name
+                    ? isMobile
+                      ? "Required"
+                      : "Name is required"
+                    : ""
+                }
+                sx={{
+                  mt: 0.5,
+                  "& .MuiInputBase-input": {
+                    fontSize: "0.85rem",
+                    fontFamily: "'Inter', sans-serif",
+                    fontWeight: 500,
+                  },
+                  "& .MuiInputBase-input.Mui-disabled": {
+                    WebkitTextFillColor: "#555",
+                    opacity: 1,
+                  },
+                  "& .MuiFormHelperText-root": { marginLeft: 0 },
+                }}
+                onChange={(e) => {
+                  if (isLockedSelfSlot) return;
+                  const value = e.target.value.replace(/[^a-zA-Z\s]/g, "");
+                  handleMemberChange(index, "name", value);
+                }}
+              />
+
+              <Box sx={{ width: 80, flexShrink: 0 }}>
                 <TextField
-                  placeholder="Full name"
-                  fullWidth
+                  placeholder="Age"
+                  type="number"
                   size="small"
                   variant="standard"
                   InputProps={{ disableUnderline: true }}
-                  value={
-                    isLockedSelfSlot
-                      ? `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim()
-                      : member.name
-                  }
-                  disabled={isLockedSelfSlot}
-                  error={!isLockedSelfSlot && !!memberErrors[index]?.name}
-                  helperText={
-                    !isLockedSelfSlot && memberErrors[index]?.name
-                      ? isMobile
-                        ? "Required"
-                        : "Name is required"
-                      : ""
-                  }
                   sx={{
+                    width: "100%",
                     mt: 0.5,
                     "& .MuiInputBase-input": {
                       fontSize: "0.85rem",
-                      fontFamily: "'Inter', sans-serif",
-                      fontWeight: 500,
+                      textAlign: "center",
                     },
-                    "& .MuiInputBase-input.Mui-disabled": {
-                      WebkitTextFillColor: "#555",
-                      opacity: 1,
-                    },
-                    "& .MuiFormHelperText-root": { marginLeft: 0 },
                   }}
+                  value={member.age}
+                  error={!!memberErrors[index]?.age}
+                  helperText={
+                    memberErrors[index]?.age
+                      ? isMobile
+                        ? "Required"
+                        : "Age required"
+                      : ""
+                  }
+                  inputProps={{ min: 1, max: 120 }}
                   onChange={(e) => {
-                    if (isLockedSelfSlot) return;
-                    const value = e.target.value.replace(/[^a-zA-Z\s]/g, "");
-                    handleMemberChange(index, "name", value);
+                    const value = e.target.value;
+                    if (value === "" || (Number(value) >= 1 && Number(value) <= 120)) {
+                      handleMemberChange(index, "age", value);
+                    }
                   }}
                 />
-
-                <Box sx={{ width: 80, flexShrink: 0 }}>
-                  <TextField
-                    placeholder="Age"
-                    type="number"
-                    size="small"
-                    variant="standard"
-                    InputProps={{ disableUnderline: true }}
-                    sx={{
-                      width: "100%",
-                      mt: 0.5,
-                      "& .MuiInputBase-input": {
-                        fontSize: "0.85rem",
-                        textAlign: "center",
-                      },
-                    }}
-                    value={member.age}
-                    error={!!memberErrors[index]?.age}
-                    helperText={
-                      memberErrors[index]?.age
-                        ? isMobile
-                          ? "Required"
-                          : "Age required"
-                        : ""
-                    }
-                    inputProps={{ min: 1, max: 120 }}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "" || (Number(value) >= 1 && Number(value) <= 120)) {
-                        handleMemberChange(index, "age", value);
-                      }
-                    }}
-                  />
-                </Box>
-
-                <IconButton
-                  color="error"
-                  onClick={() => handleRemoveMember(index)}
-                  disabled={isLockedSelfSlot}
-                  size="small"
-                  sx={{ mt: 0.25, flexShrink: 0 }}
-                >
-                  <RemoveCircle fontSize="small" />
-                </IconButton>
               </Box>
-            );
-          })}
-        </Stack>
 
-        <Button
-          startIcon={<AddCircleOutlineIcon />}
-          onClick={handleAddMember}
-          disabled={isAddMemberDisabled}
+              <IconButton
+                color="error"
+                onClick={() => handleRemoveMember(index)}
+                disabled={isLockedSelfSlot}
+                size="small"
+                sx={{ mt: 0.25, flexShrink: 0 }}
+              >
+                <RemoveCircle fontSize="small" />
+              </IconButton>
+            </Box>
+          );
+        })}
+      </Stack>
+
+      <Button
+        startIcon={<AddCircleOutlineIcon />}
+        onClick={handleAddMember}
+        disabled={isAddMemberDisabled}
+        sx={{
+          mt: { xs: 1.5, sm: 1.5 },
+          mb: { xs: 2.5, sm: 2.5 },
+          textTransform: "none",
+          fontWeight: 700,
+          fontFamily: "'Inter', sans-serif",
+          color: ORANGE,
+          "&:hover": { bgcolor: "#FFF3E6" },
+        }}
+        size="small"
+      >
+        Add Member
+      </Button>
+
+      {memberListError && (
+        <Typography
+          variant="caption"
           sx={{
-            mt: { xs: 1.5, sm: 1.5 },
-            mb: { xs: 2.5, sm: 2.5 },
-            textTransform: "none",
-            fontWeight: 700,
-            fontFamily: "'Inter', sans-serif",
-            color: ORANGE,
-            "&:hover": { bgcolor: "#FFF3E6" },
+            display: "block",
+            alignItems: "center",
+            mt: { xs: 0, sm: 0 },
+            mb: { xs: 3, sm: 3 },
+            px: 1.5,
+            py: 0.75,
+            borderRadius: 1,
+            bgcolor: "#FEE2E2",
+            color: "#D32F2F",
+            border: "1px solid #FCA5A5",
+            fontWeight: 600,
+            fontSize: { xs: "0.75rem", sm: "0.85rem" },
           }}
-          size="small"
         >
-          Add Member
-        </Button>
+          {memberListError}
+        </Typography>
+      )}
 
-        {memberListError && (
-          <Typography
-            variant="caption"
-            sx={{
-              display: "block",
-              alignItems: "center",
-              mt: { xs: 0, sm: 0 },
-              mb: { xs: 3, sm: 3 },
-              px: 1.5,
-              py: 0.75,
-              borderRadius: 1,
-              bgcolor: "#FEE2E2",
-              color: "#D32F2F",
-              border: "1px solid #FCA5A5",
-              fontWeight: 600,
-              fontSize: { xs: "0.75rem", sm: "0.85rem" },
-            }}
-          >
-            {memberListError}
-          </Typography>
-        )}
+      <TextField
+        fullWidth
+        label="Phone Number"
+        disabled
+        size={isMobile ? "small" : "medium"}
+        value={currentUser?.mobile}
+        sx={{
+          mb: 2,
+          "& .MuiInputBase-input.Mui-disabled": {
+            fontFamily: "'Inter', sans-serif",
+            fontWeight: 300,
+            WebkitTextFillColor: "#8e8d8d",
+          },
+        }}
+        onChange={(e) =>
+          setRequestData({ ...requestData, mobile: e.target.value })
+        }
+      />
 
-        <TextField
-          fullWidth
-          label="Phone Number"
-          disabled
-          size={isMobile ? "small" : "medium"}
-          value={currentUser?.mobile}
+      {/* ★ Conflict message */}
+      {conflictMsg && (
+        <Box
           sx={{
             mb: 2,
-            "& .MuiInputBase-input.Mui-disabled": {
-              fontFamily: "'Inter', sans-serif",
-              fontWeight: 300,
-              WebkitTextFillColor: "#8e8d8d",
-            },
-          }}
-          onChange={(e) =>
-            setRequestData({ ...requestData, mobile: e.target.value })
-          }
-        />
-
-        {/* ★ Conflict message */}
-        {conflictMsg && (
-          <Box
-            sx={{
-              mb: 2,
-              p: 1.5,
-              borderRadius: 2,
-              bgcolor: "#FEE2E2",
-              border: "1px solid #FCA5A5",
-              color: "#B91C1C",
-              fontSize: { xs: "0.82rem", sm: "0.88rem" },
-              fontWeight: 600,
-              lineHeight: 1.5,
-            }}
-          >
-            {conflictMsg}
-          </Box>
-        )}
-
-        <Typography
-          sx={{
-            fontSize: "0.7rem",
-            fontWeight: 700,
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: "text.secondary",
-            mb: 1.25,
-            fontFamily: "'Inter', sans-serif",
+            p: 1.5,
+            borderRadius: 2,
+            bgcolor: "#FEE2E2",
+            border: "1px solid #FCA5A5",
+            color: "#B91C1C",
+            fontSize: { xs: "0.82rem", sm: "0.88rem" },
+            fontWeight: 600,
+            lineHeight: 1.5,
           }}
         >
-          Contact Details
-        </Typography>
+          {conflictMsg}
+        </Box>
+      )}
 
-        <TextField
-          fullWidth
-          multiline
-          rows={isMobile ? 3 : 4}
-          size={isMobile ? "small" : "medium"}
-          label={"Message to Driver"}
-          value={requestData.message}
-          sx={{
-            "& .MuiInputBase-input": {
-              fontFamily: "'Inter', sans-serif",
-              fontSize: "0.9rem",
-            },
-          }}
-          onChange={(e) =>
-            setRequestData({ ...requestData, message: e.target.value })
-          }
-        />
-      </DialogContent>
-
-      <DialogActions
+      <Typography
         sx={{
-          px: { xs: 2, sm: 3 },
-          py: { xs: 1.5, sm: 2 },
-          gap: 1,
-          borderTop: `1px solid ${ORANGE_DIVIDER}`,
-          flexDirection: { xs: "row", sm: "row" },
+          fontSize: "0.7rem",
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "text.secondary",
+          mb: 1.25,
+          fontFamily: "'Inter', sans-serif",
         }}
       >
-        <Button
-          variant="contained"
-          fullWidth={isMobile}
-          size={isMobile ? "small" : "medium"}
-          onClick={handleReset}
-          sx={{
-            textTransform: "none",
-            borderRadius: 2.5,
-            fontWeight: 700,
+        Contact Details
+      </Typography>
+
+      <TextField
+        fullWidth
+        multiline
+        rows={isMobile ? 3 : 4}
+        size={isMobile ? "small" : "medium"}
+        label={"Message to Driver"}
+        value={requestData.message}
+        sx={{
+          "& .MuiInputBase-input": {
             fontFamily: "'Inter', sans-serif",
-            color: "#ffff",
-            bgcolor: "#757575",
-          }}
-        >
-          Reset
-        </Button>
-        <Button
-          variant="contained"
-          fullWidth={isMobile}
-          size={isMobile ? "small" : "medium"}
-          onClick={handleRequestSubmit}
-          disabled={requestLoading || checkingConflict}
-          sx={{
-            bgcolor: ORANGE,
-            "&:hover": { bgcolor: "#FF9933" },
-            fontWeight: 700,
-            textTransform: "none",
-            borderRadius: 2.5,
-            boxShadow: "none",
-            fontFamily: "'Inter', sans-serif",
-            px: 3,
-          }}
-        >
-          {requestLoading
-            ? isEditMode
-              ? "Updating..."
-              : "Submitting..."
-            : checkingConflict
-              ? "Checking conflicts..."
-              : isEditMode
-                ? "Update "
-                : "Submit "}
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
+            fontSize: "0.9rem",
+          },
+        }}
+        onChange={(e) =>
+          setRequestData({ ...requestData, message: e.target.value })
+        }
+      />
+    </DialogContent>
+
+    <DialogActions
+      sx={{
+        px: { xs: 2, sm: 3 },
+        py: { xs: 1.5, sm: 2 },
+        gap: 1,
+        borderTop: `1px solid ${ORANGE_DIVIDER}`,
+        flexDirection: { xs: "row", sm: "row" },
+      }}
+    >
+      <Button
+        variant="contained"
+        fullWidth={isMobile}
+        size={isMobile ? "small" : "medium"}
+        onClick={handleReset}
+        sx={{
+          textTransform: "none",
+          borderRadius: 2.5,
+          fontWeight: 700,
+          fontFamily: "'Inter', sans-serif",
+          color: "#ffff",
+          bgcolor: "#757575",
+        }}
+      >
+        Reset
+      </Button>
+      <Button
+        variant="contained"
+        fullWidth={isMobile}
+        size={isMobile ? "small" : "medium"}
+        onClick={handleRequestSubmit}
+        disabled={requestLoading || checkingConflict}
+        sx={{
+          bgcolor: ORANGE,
+          "&:hover": { bgcolor: "#FF9933" },
+          fontWeight: 700,
+          textTransform: "none",
+          borderRadius: 2.5,
+          boxShadow: "none",
+          fontFamily: "'Inter', sans-serif",
+          px: 3,
+        }}
+      >
+        {requestLoading
+          ? isEditMode
+            ? "Updating..."
+            : "Submitting..."
+          : checkingConflict
+            ? "Checking conflicts..."
+            : isEditMode
+              ? "Update "
+              : "Submit "}
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
 }
