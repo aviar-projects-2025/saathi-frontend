@@ -14,6 +14,9 @@ import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
 import ChatModal from "./ChatModal";
 import { formatDate } from "../utils/formatDate";
 import { derivePublicLocationLabel } from "../utils/location";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
 
 const FONT = '"DM Sans", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
 const BRAND = "#B5440F";
@@ -123,9 +126,9 @@ export default function RideList({ ride, onIcanHelp }) {
   const timeStr =
     ride.startTime && !isNaN(new Date(ride.startTime).getTime())
       ? new Date(ride.startTime).toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-        })
+        hour: "numeric",
+        minute: "2-digit",
+      })
       : "";
 
   const languages = Array.isArray(ride?.createdBy?.language)
@@ -316,6 +319,188 @@ export default function RideList({ ride, onIcanHelp }) {
 
   if (ride.travelStatus === "Cancelled") return null;
 
+
+  console.log("ride", ride)
+
+
+
+  const TrustLine = ({
+    invitedBy,
+    ridesGiven,
+    rating,
+    reviewCount,
+  }) => {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          flexWrap: "nowrap",
+          gap: { xs: 0.35, sm: 0.5 },
+          // px: { xs: 0.5, sm: 0.8 },
+          py: 0.4,
+          width: "fit-content",
+          maxWidth: "100%",
+          minWidth: 0,
+          overflow: "hidden",
+          borderRadius: 2,
+        }}
+      >
+        {/* Trust / Invitation */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.4,
+            flexShrink: 0,
+          }}
+        >
+          <ShieldOutlinedIcon
+            sx={{
+              fontSize: {
+                xs: 11,
+                sm: 12,
+                md: 13,
+              },
+              color: "#39834D",
+              flexShrink: 0,
+            }}
+          />
+
+          <Typography
+            sx={{
+              fontSize: {
+                xs: "0.57rem",
+                sm: "0.62rem",
+                md: "0.68rem",
+              },
+              fontWeight: 600,
+              color: "#327447",
+              whiteSpace: "nowrap",
+              lineHeight: 1.3,
+            }}
+          >
+            Invited by {invitedBy}
+          </Typography>
+        </Box>
+
+        {/* Separator */}
+        <Typography
+          sx={{
+            fontSize: {
+              xs: "0.58rem",
+              sm: "0.65rem",
+            },
+            color: "#A0A8B0",
+            flexShrink: 0,
+          }}
+        >
+          ·
+        </Typography>
+
+        {/* Ride and Rating details */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "nowrap",
+            gap: { xs: 0.5, sm: 0.8 },
+            flexShrink: 0,
+          }}
+        >
+          {/* Rides */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.3,
+              flexShrink: 0,
+            }}
+          >
+            <DirectionsCarOutlinedIcon
+              sx={{
+                fontSize: {
+                  xs: 11,
+                  sm: 12,
+                  md: 13,
+                },
+                color: "#64748B",
+              }}
+            />
+
+            <Typography
+              sx={{
+                fontSize: {
+                  xs: "0.57rem",
+                  sm: "0.62rem",
+                  md: "0.68rem",
+                },
+                color: "#64748B",
+                whiteSpace: "nowrap",
+                lineHeight: 1.3,
+              }}
+            >
+              {ridesGiven} rides given
+            </Typography>
+          </Box>
+
+          <Typography
+            sx={{
+              fontSize: {
+                xs: "0.58rem",
+                sm: "0.65rem",
+              },
+              color: "#A0A8B0",
+              flexShrink: 0,
+            }}
+          >
+            ·
+          </Typography>
+
+          {/* Rating */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.2,
+              flexShrink: 0,
+            }}
+          >
+            <StarRoundedIcon
+              sx={{
+                fontSize: {
+                  xs: 11,
+                  sm: 12,
+                  md: 13,
+                },
+                color: "#D69A19",
+              }}
+            />
+
+            <Typography
+              sx={{
+                fontSize: {
+                  xs: "0.57rem",
+                  sm: "0.62rem",
+                  md: "0.68rem",
+                },
+                fontWeight: 600,
+                color: "#8A6515",
+                whiteSpace: "nowrap",
+                lineHeight: 1.3,
+              }}
+            >
+              {rating} ({reviewCount})
+            </Typography>
+          </Box>
+        </Box>
+      </Box>
+    );
+  };
+
+
+
   return (
     <>
       <Box sx={{ width: "100%", mb: { xs: 0.75, sm: 1, md: 1.25 } }}>
@@ -340,7 +525,7 @@ export default function RideList({ ride, onIcanHelp }) {
             overflow: "hidden",
           }}
         >
-          {console.log(user,'user')}
+          {console.log(user, 'user')}
           <ProtectedAvatar
             src={userProfile || ""}
             alt={userName}
@@ -384,6 +569,13 @@ export default function RideList({ ride, onIcanHelp }) {
             <Typography noWrap sx={{ fontFamily: FONT, fontSize: FS.subtitle, color: "#6B6B6B" }}>
               {subtitle}
             </Typography>
+
+            <TrustLine
+              invitedBy={"Sakthivel A"}
+              ridesGiven={ride?.createdBy?.totalRides || 12}
+              rating={ride?.createdBy?.ratingAvg || 0}
+              reviewCount={ride?.createdBy?.ratingCount || 0}
+            />
 
             <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", mt: 0.5, gap: { xs: 0.55, md: 0.85 }, width: "100%", minWidth: 0 }}>
               {chips.map((chip) => (
