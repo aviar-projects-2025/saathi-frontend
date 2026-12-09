@@ -46,6 +46,7 @@ import { useUser } from "../context/userConetext";
 import { formatDate } from "../utils/formatDate";
 import { DatePicker, TimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import ProtectedAvatar from "../components/ProtectedAvatar";
 
 /* ═══════════════════════════════════════════════════════
    THEME
@@ -1844,7 +1845,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
               <Paper variant="outlined" sx={{ p: { xs: 1.75, sm: 2.5 }, borderRadius: 2.5, borderColor: BORDER, bgcolor: CARD }}>
                 <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} alignItems="flex-start" sx={{ minWidth: 0 }}>
-                  <Avatar
+                  <ProtectedAvatar
                     src={currentUser?.currentUser?.profileImageUrl}
                     sx={{
                       width: { xs: 40, sm: 48 }, height: { xs: 40, sm: 48 },
@@ -1854,7 +1855,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
                     }}
                   >
                     {(user?.firstName?.[0] || "U") + (user?.lastName?.[0] || "").toUpperCase()}
-                  </Avatar>
+                  </ProtectedAvatar>
 
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontSize: { xs: 14.5, sm: 16 }, fontWeight: 700, lineHeight: 1.35, color: INK, overflowWrap: "anywhere", wordBreak: "break-word" }}>

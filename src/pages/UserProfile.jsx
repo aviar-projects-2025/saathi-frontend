@@ -272,13 +272,30 @@ function PostDetailDialog({
               },
               bgcolor: C.tint,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
               p: 3,
               boxSizing: "border-box",
+              gap: 1,
             }}
           >
+            {/* Title */}
+            <Typography
+              sx={{
+                width: "100%",
+                color: C.body,
+                fontSize: "1rem",
+                fontWeight: 700,
+                textAlign: "center",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {post?.title || "Community post"}
+            </Typography>
+
+            {/* Description */}
             <Typography
               sx={{
                 width: "100%",
@@ -286,18 +303,20 @@ function PostDetailDialog({
                 fontSize: "0.95rem",
                 lineHeight: 1.6,
                 fontWeight: 500,
-                overflowWrap: "anywhere",
                 textAlign: "center",
+                overflowWrap: "anywhere",
                 display: "-webkit-box",
                 WebkitLineClamp: 5,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }}
             >
-              {post.description || "Community post"}
+              {post?.description || "Community post"}
             </Typography>
           </Box>
         )}
+
+        {console.log(post, 'post')}
 
         <Box
           sx={{
@@ -1042,13 +1061,31 @@ const UserProfile = () => {
                       aspectRatio: "1 / 1",
                       bgcolor: C.tint,
                       display: "flex",
+                      flexDirection: "column",
                       alignItems: "center",
                       justifyContent: "center",
                       textAlign: "center",
                       p: 2,
                       boxSizing: "border-box",
+                      gap: 0.8,
                     }}
                   >
+                    {/* Title */}
+                    <Typography
+                      sx={{
+                        width: "100%",
+                        color: C.body,
+                        fontSize: "0.95rem",
+                        fontWeight: 700,
+                        lineHeight: 1.5,
+                        overflowWrap: "anywhere",
+                        textAlign: "center",
+                      }}
+                    >
+                      {post?.title || "Community post"}
+                    </Typography>
+
+                    {/* Description */}
                     <Typography
                       sx={{
                         width: "100%",
@@ -1063,7 +1100,7 @@ const UserProfile = () => {
                         overflow: "hidden",
                       }}
                     >
-                      {post.description || "Community post"}
+                      {post?.description || "Community post"}
                     </Typography>
                   </Box>
                 )}

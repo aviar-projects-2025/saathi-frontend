@@ -213,7 +213,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          flexWrap: "nowrap",
+          flexWrap: "wrap",
           gap: { xs: 0.35, sm: 0.5 },
           // px: { xs: 0.5, sm: 0.8 },
           py: 0.4,
