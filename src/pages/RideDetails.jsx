@@ -60,6 +60,7 @@ import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 
 import ToastConfig from "../components/ToastConfig";
+import { Currency } from "lucide-react";
 
 const TOKENS = {
   paper: "#ffffff", paperDim: "#fdfcfb", ink: "#1C2B33", inkSoft: "#5B6B72",
@@ -258,7 +259,9 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
               lineHeight: 1.3,
             }}
           >
-            Invited by {invitedBy}
+            {request?.requestedBy?.referredBy
+              ? `Invited by ${invitedBy}`
+              : "Founding Member"}
           </Typography>
         </Box>
 
@@ -377,7 +380,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
     );
   };
 
-  console.log("PassengerStub render", { request });
+  // console.log("PassengerStub render",  request );
 
   return (
     <>
@@ -397,7 +400,6 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             <Box sx={{ minWidth: 0 }}>
               <Typography noWrap sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.82rem", sm: "0.9rem" }, color: TOKENS.ink }}>{firstName} {lastName}</Typography>
 
-              {console.log(request, 'request')}
 
               <TrustLine
                 invitedBy={request?.requestedBy?.referredBy?.firstName + " " + request?.requestedBy?.referredBy?.lastName}
@@ -579,6 +581,9 @@ export default function RideDetailsModal({
   const stamp = statusStamp[ride?.status];
   const TravelIcon = travelIcons[ride?.modeOfTravel] || DirectionsCarIcon;
   const pendingCount = requests.filter((r) => r?.status?.toUpperCase() === "PENDING").length;
+
+  console.log("Ride ", ride);
+  console.log(user, "Current User");
 
   return (
     <Dialog open onClose={(event, reason) => { if (reason === "backdropClick") return; onClose(); }} fullWidth maxWidth="sm" fullScreen={isXs}

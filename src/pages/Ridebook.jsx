@@ -28,7 +28,7 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import ProtectedAvatar from "../components/ProtectedAvatar";
-import { formatDate } from "../utils/formatDate";
+// import { formatDate } from "../utils/formatDate";
 
 const ORANGE = "#FF9933";
 const ORANGE_DIVIDER = "rgba(255,153,51,0.2)";
@@ -508,6 +508,16 @@ export default function Ridebook({
     (member) => !(member.isSelf && isSelfAlreadyConfirmed)
   );
 
+  const formatingDate = (date) => {
+    if (!date) return "";
+
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "2-digit",
+      day: "2-digit",
+      year: "numeric",
+    });
+  };
+
 
   const TrustLine = ({
     invitedBy,
@@ -552,7 +562,9 @@ export default function Ridebook({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
           <ShieldOutlinedIcon sx={{ ...iconStyle, color: "#39834D" }} />
           <Typography sx={{ ...textStyle, color: "#327447" }}>
-            Invited by {invitedBy}
+            {ride?.createdBy?.referredBy
+              ? `Invited by ${invitedBy}`
+              : "Founding Member"}
           </Typography>
         </Box>
 
@@ -562,7 +574,9 @@ export default function Ridebook({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
           <DirectionsCarOutlinedIcon sx={{ ...iconStyle, color: "#64748B" }} />
           <Typography sx={textStyle}>
-            {ridesGiven} rides given
+            {ridesGiven === "New Member"
+              ? "New Member"
+              : `${ridesGiven} rides given`}
           </Typography>
         </Box>
 
@@ -685,48 +699,6 @@ export default function Ridebook({
           </Typography>
         </Box>
 
-        {!isFlight && (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              mb: 2.5,
-              px: 2,
-              py: 1.25,
-              borderRadius: 2.5,
-              bgcolor: "#FFF3E6",
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: { xs: "0.75rem", sm: "0.85rem" },
-                fontWeight: 600,
-                fontFamily: "'Inter', sans-serif",
-                color: "#7A4A00",
-              }}
-            >
-              Available Seats
-            </Typography>
-            <Chip
-              label={`${Math.max(
-                Number(ride?.availableSeats || 0) -
-                pendingSeatsByMe -
-                (isEditMode ? newMembers.length : requestData.members.length),
-                0
-              )}`}
-              size="small"
-              sx={{
-                bgcolor: ORANGE,
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: "0.75rem",
-                fontFamily: "'Inter', sans-serif",
-              }}
-            />
-          </Box>
-        )}
-
         <Box
           sx={{
             display: "flex",
@@ -819,11 +791,57 @@ export default function Ridebook({
                 }
                 // rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
                 // reviewCount={ride?.createdBy?.ratingCount || 0}
-                memberSince={formatDate(currentUser?.createdAt)}
+                memberSince={formatingDate(ride?.createdBy?.createdAt)}
               />
             </Box>
           </Box>
         </Box>
+
+        {/* {console.log("Current User ", ride)} */}
+
+
+        {!isFlight && (
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              mb: 2.5,
+              px: 2,
+              py: 1.25,
+              borderRadius: 2.5,
+              bgcolor: "#FFF3E6",
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: { xs: "0.75rem", sm: "0.85rem" },
+                fontWeight: 600,
+                fontFamily: "'Inter', sans-serif",
+                color: "#7A4A00",
+              }}
+            >
+              Available Seats
+            </Typography>
+            <Chip
+              label={`${Math.max(
+                Number(ride?.availableSeats || 0) -
+                pendingSeatsByMe -
+                (isEditMode ? newMembers.length : requestData.members.length),
+                0
+              )}`}
+              size="small"
+              sx={{
+                bgcolor: ORANGE,
+                color: "#fff",
+                fontWeight: 700,
+                fontSize: "0.75rem",
+                fontFamily: "'Inter', sans-serif",
+              }}
+            />
+          </Box>
+        )}
+
 
         {isEditMode && existingMembers.length > 0 && (
           <>

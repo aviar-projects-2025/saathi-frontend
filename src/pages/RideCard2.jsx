@@ -379,7 +379,9 @@ export default function RideList({ ride, onIcanHelp }) {
               lineHeight: 1.3,
             }}
           >
-            Invited by {invitedBy}
+            {ride?.createdBy?.referredBy
+              ? `Invited by ${invitedBy}`
+              : "Founding Member"}
           </Typography>
         </Box>
 
@@ -439,7 +441,9 @@ export default function RideList({ ride, onIcanHelp }) {
                 lineHeight: 1.3,
               }}
             >
-              {ridesGiven} rides given
+              {ridesGiven === "New Member"
+                ? "New Member"
+                : `${ridesGiven} rides given`}
             </Typography>
           </Box>
 
@@ -570,7 +574,7 @@ export default function RideList({ ride, onIcanHelp }) {
             {/* {console.log(ride, 'rider')} */}
 
             <TrustLine
-              invitedBy={ride?.createdBy?.referredBy ? ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName : undefined}
+              invitedBy={ride?.createdBy?.referredBy ? ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName : "Founding Member"}
               ridesGiven={
                 (ride?.createdBy?.completedRideCount || 0) > 0
                   ? ride?.createdBy?.completedRideCount
