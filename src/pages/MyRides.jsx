@@ -322,16 +322,29 @@ function RideCard({
           {" · "}
           <b style={{ color: "#C65B00" }}>{stats.pending} Pending</b>
         </>
-      ) : "No requests yet";
+      ) : isOwner && "No requests yet";
     }
   }
 
   return (
     <>
-      <Box sx={{ bgcolor: "#fff", border: `1px solid ${LINE}`, borderTop: `4px solid ${k.color}`, borderRadius: "16px", overflow: "hidden", mb: 1.5 }}>
+      <Box sx={{ bgcolor: "#fff", border: `1px solid ${LINE}`, borderTop: `4px solid ${isOwner ? k.color : "#eab821"}`, borderRadius: "16px", overflow: "hidden", mb: 1.5 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, px: 2, pt: 1.5, flexWrap: "wrap" }}>
           <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
-            <Chip size="small" label={k.label} sx={{ bgcolor: k.bg, color: k.color, fontWeight: 700, borderRadius: "8px" }} />
+            <Chip size="small" label={
+              k.label === "🚗 You’re offering a ride"
+                ? isOwner
+                  ? "🚗 You’re offering a ride"
+                  : "🚗 You Requested a ride"
+                : k.label
+            }
+              sx={{
+                bgcolor: isOwner ? k.bg : "#eab821",
+                color: isOwner ? k.color : "#ffff",
+                fontWeight: 700,
+                borderRadius: "8px",
+              }}
+            />
           </Stack>
           <Typography
             sx={{
@@ -352,9 +365,9 @@ function RideCard({
 
         <Box onClick={() => setDetailsOpen(true)} sx={{ display: "grid", gridTemplateColumns: "14px 1fr", columnGap: 1.5, px: 2, pt: 1.75, cursor: "pointer" }}>
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", pt: 0.8 }}>
-            <Box sx={{ width: 10, height: 10, borderRadius: "50%", border: `2px solid ${k.color}` }} />
+            <Box sx={{ width: 10, height: 10, borderRadius: "50%", border: `2px solid ${isOwner ? k.color : "#EAB821"}` }} />
             <Box sx={{ flex: 1, width: 2, bgcolor: LINE, my: 0.4, minHeight: 22 }} />
-            <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: k.color }} />
+            <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: `${isOwner ? k.color : "#EAB821"}` }} />
           </Box>
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: 1 }}>FROM</Typography>
@@ -376,36 +389,38 @@ function RideCard({
           {ride.kind === "request" && <Chip size="small" variant="outlined" icon={<EventSeatIcon />} label={`${ride.passengers || 1} passenger${(ride.passengers || 1) === 1 ? "" : "s"}`} />}
         </Stack>
 
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, bgcolor: k.bg, px: 2, py: 1.25, flexWrap: "wrap" }}>
-          <Typography sx={{ fontSize: "0.84rem", flex: "1 1 140px" }}>{footerText}</Typography>
-          <Stack direction="row" spacing={1}>
-            {isCurrentRide && canManageTravel && !isCompleted && !isCancelled && (
-              <Button size="small" variant="contained" disabled={busy} onClick={() => onTravelAction(ride)} sx={{ bgcolor: isStarted ? "#C62828" : "#E8650A", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: isStarted ? "#9B1C1C" : "#C85508" } }}>
-                {busy ? "Please wait…" : isStarted ? "Complete Ride" : "Start Ride"}
-              </Button>
-            )}
-            <Button size="small" variant="contained" onClick={() => setDetailsOpen(true)} sx={{ bgcolor: k.color, boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: k.color, opacity: 0.9 } }}>
-              {isOffer && pendingCount > 0 ? "Review" : "View"}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, bgcolor: isOwner ? k.bg : "#FFF8E1", px: 2, py: 1.25, flexWrap: "wrap" }}>
+        <Typography sx={{ fontSize: "0.84rem", flex: "1 1 140px" }}>{footerText}</Typography>
+        <Stack direction="row" spacing={1}>
+          {isCurrentRide && canManageTravel && !isCompleted && !isCancelled && (
+            <Button size="small" variant="contained" disabled={busy} onClick={() => onTravelAction(ride)} sx={{ bgcolor: isStarted ? "#C62828" : "#E8650A", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: isStarted ? "#9B1C1C" : "#C85508" } }}>
+              {busy ? "Please wait…" : isStarted ? "Complete Ride" : "Start Ride"}
             </Button>
-          </Stack>
-        </Box>
+          )}
+          <Button size="small" variant="contained" onClick={() => setDetailsOpen(true)} sx={{ bgcolor: isOwner ? k.color : "#EAB821", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: k.color, opacity: 0.9 } }}>
+            {isOffer && pendingCount > 0 ? "Review" : "View"}
+          </Button>
+        </Stack>
       </Box>
+    </Box >
 
-      {console.log(ride,'ride')}
+      {/* {console.log(ride,'ride')} */ }
 
-      {detailsOpen && (
-        <RideDetailsModal
-          isCurrentRide={isCurrentRide}
-          isOffer={isOffer}
-          isRequestRide={ride?.kind === "request"}
-          ride={ride} user={user} showEdit={showEdit} showDelete={showDelete}
-          onEdit={onEdit} onDelete={onDelete} onClose={() => setDetailsOpen(false)}
-          requests={rideRequests} onApprove={onApprove} onReject={onReject}
-          onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
-          viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
-          onUnmatchMatchedRide={onUnmatchMatchedRide}   /* ★ NEW */
-        />
-      )}
+  {
+    detailsOpen && (
+      <RideDetailsModal
+        isCurrentRide={isCurrentRide}
+        isOffer={isOffer}
+        isRequestRide={ride?.kind === "request"}
+        ride={ride} user={user} showEdit={showEdit} showDelete={showDelete}
+        onEdit={onEdit} onDelete={onDelete} onClose={() => setDetailsOpen(false)}
+        requests={rideRequests} onApprove={onApprove} onReject={onReject}
+        onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
+        viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
+        onUnmatchMatchedRide={onUnmatchMatchedRide}   /* ★ NEW */
+      />
+    )
+  }
     </>
   );
 }
