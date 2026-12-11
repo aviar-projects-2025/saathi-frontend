@@ -443,7 +443,7 @@ export default function RideList({ ride, onIcanHelp }) {
             >
               {ridesGiven === "New Member"
                 ? "New Member"
-                : `${ridesGiven} rides given`}
+                : `${ridesGiven} rides given & taken`}
             </Typography>
           </Box>
 

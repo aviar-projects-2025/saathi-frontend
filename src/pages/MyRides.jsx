@@ -551,10 +551,12 @@ const MyRides = () => {
       const [receivedRes, sentRes] = await Promise.all([
         axios.get(`${Api}/bookride/${currentUserId}?type=received`, authConfig()),
         axios.get(`${Api}/bookride/${currentUserId}?type=sent`, authConfig()).catch((err) => {
-          console.warn("[MY_RIDES][REQUESTS] type=sent not supported or failed; falling back to []", err?.response?.status);
+          // console.warn("[MY_RIDES][REQUESTS] type=sent not supported or failed; falling back to []", err?.response?.status);
           return { data: { data: [] } };
         }),
       ]);
+
+      console.log(receivedRes,'receivedRes')
 
       const receivedList = Array.isArray(receivedRes?.data?.data) ? receivedRes.data.data : [];
       const sentList = Array.isArray(sentRes?.data?.data) ? sentRes.data.data : [];

@@ -322,7 +322,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             >
               {ridesGiven === "New Member"
                 ? "New Member"
-                : `${ridesGiven} rides taken`}
+                : `${ridesGiven} rides taken & given`}
             </Typography>
           </Box>
 

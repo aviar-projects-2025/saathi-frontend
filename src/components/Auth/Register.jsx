@@ -28,7 +28,7 @@ import {
   Typography,
   List,
   ListItem,
-  Link
+  Link,
 } from "@mui/material";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -57,6 +57,12 @@ const CROP_BOX_SIZE = 260;
 const CROP_BOX_SIZE_MOBILE = 190;
 const OUTPUT_SIZE = 500;
 
+const MAX_OTP_ATTEMPTS = 3;
+const OTP_LOCK_MS = 10 * 60 * 1000; // 10 minutes
+
+const getOtpLockKey = (mobileNumber) => `reg-otp-lock-${mobileNumber}`;
+const getOtpAttemptsKey = (mobileNumber) => `reg-otp-attempts-${mobileNumber}`;
+
 const LANGUAGES = [
   "Tamil",
   "English",
@@ -70,7 +76,6 @@ const LANGUAGES = [
   "Bengali",
 ];
 
-// Same city/state options used by EditProfile.
 const EXCLUDED = ["AS", "FM", "GU", "MH", "MP", "PW", "PR", "VI", "AE", "AP"];
 
 const OPTIONS = US_Cities
@@ -110,9 +115,6 @@ const filterCityOptions = (options, { inputValue }) => {
   return [...matches, OTHER_OPTION];
 };
 
-/* ─────────────────────────────────────────────────────────────
-   Name rules — SINGLE source of truth
-   ───────────────────────────────────────────────────────────── */
 const NAME_PATTERN = new RegExp(
   String.raw`^\p{L}[\p{L}\p{M}]*(?:[ '\u2019-][\p{L}\p{M}]+)*$`,
   "u"
@@ -145,17 +147,22 @@ const Register = () => {
   const [otpError, setOtpError] = useState("");
   const [otpTimer, setOtpTimer] = useState(0);
 
+  /* ---------- OTP attempt / lock state ---------- */
+  const [attemptsRemaining, setAttemptsRemaining] = useState(MAX_OTP_ATTEMPTS);
+  const [lockedUntil, setLockedUntil] = useState(null);
+  const [lockedPhone, setLockedPhone] = useState(null);
+  const [lockSeconds, setLockSeconds] = useState(0);
+
   const [registrationCredential, setRegistrationCredential] = useState("");
 
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [isOtherCity, setIsOtherCity] = useState(false);
 
-  /* ---------- Consent checkboxes (controlled) ---------- */
   const [smsConsent, setSmsConsent] = useState(false);
   const [termsConsent, setTermsConsent] = useState(false);
 
-  /* ---------- Photo: matches EditProfile pattern ---------- */
+  /* ---------- Photo state ---------- */
   const [profileFile, setProfileFile] = useState(null);
   const [profileImage, setProfileImage] = useState("");
   const [showAdjustModal, setShowAdjustModal] = useState(false);
@@ -172,15 +179,13 @@ const Register = () => {
   });
 
   const otpInputRefs = useRef([]);
-  const fileInputRef = useRef(null);     // Gallery / File
-  const cameraInputRef = useRef(null);   // Camera
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
-  /* ---------- Photo source menu (Camera / Gallery) ---------- */
   const [photoAnchor, setPhotoAnchor] = useState(null);
 
   const openCamera = () => {
     setPhotoAnchor(null);
-    // small delay so the menu closes cleanly before the camera opens
     setTimeout(() => cameraInputRef.current?.click(), 0);
   };
 
@@ -194,7 +199,6 @@ const Register = () => {
   const isTesting =
     import.meta.env.VITE_COUNTRY_CODE_VALIDATION === "testing";
 
-  /* ── Modal State ── */
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState("");
   const [modalContent, setModalContent] = useState(null);
@@ -213,16 +217,25 @@ const Register = () => {
     }, 300);
   };
 
-  /* ── Design Tokens ── */
   const RUST = "#C83F08";
   const RUST_DARK = "#A93205";
-  const NAVY = "#1B2A4E";
-  const BG = "#FAF8F5";
+  const NAVY2 = "#1B2A4E";
+  const BG2 = "#FAF8F5";
   const BORDER = "#E7E0D8";
   const TEXT_PRIMARY = "#1F2937";
   const TEXT_MUTED = "#6b6b6b";
 
+  /* ---------- OTP lock helpers ---------- */
+  const isCurrentNumberLocked =
+    lockSeconds > 0 && lockedPhone === fullMobileNumber;
 
+  const formattedCountdown = `${Math.floor(lockSeconds / 60)
+    .toString()
+    .padStart(2, "0")}:${(lockSeconds % 60)
+    .toString()
+    .padStart(2, "0")}`;
+
+  /* ---------- Legal content (unchanged) ---------- */
   const GUIDELINES_CONTENT = (
     <Box>
       <Typography variant="h1">Community Guidelines</Typography>
@@ -425,7 +438,7 @@ const Register = () => {
     if (isProduction) setCountryCode("+1");
   }, [isProduction]);
 
-  /* ---------- Validate invitation ---------- */
+  /* ---------- Invitation validate (unchanged) ---------- */
   useEffect(() => {
     let cancelled = false;
 
@@ -435,18 +448,15 @@ const Register = () => {
       setInvitation(null);
 
       if (!invitationToken) {
-        setInvitationError(
-          "A valid Saathi Rides invitation link is required."
-        );
+        setInvitationError("A valid Saathi Rides invitation link is required.");
         setInvitationLoading(false);
         return;
       }
 
       try {
-        const response = await axios.get(
-          `${Api}/referralInvite/validate`,
-          { params: { token: invitationToken } }
-        );
+        const response = await axios.get(`${Api}/referralInvite/validate`, {
+          params: { token: invitationToken },
+        });
 
         if (cancelled) return;
 
@@ -461,7 +471,7 @@ const Register = () => {
         if (!cancelled) {
           setInvitationError(
             error.response?.data?.message ||
-            "This invitation is invalid or has expired."
+              "This invitation is invalid or has expired."
           );
         }
       } finally {
@@ -476,7 +486,7 @@ const Register = () => {
     };
   }, [invitationToken]);
 
-  /* ---------- OTP timer ---------- */
+  /* ---------- OTP resend timer ---------- */
   useEffect(() => {
     if (otpTimer <= 0) return undefined;
     const timer = setTimeout(() => {
@@ -485,7 +495,86 @@ const Register = () => {
     return () => clearTimeout(timer);
   }, [otpTimer]);
 
-  /* ---------- Cleanup preview URL ---------- */
+  /* ---------- NEW: restore lock + attempts after refresh ---------- */
+  useEffect(() => {
+    if (mobileNumber.length !== 10) return;
+
+    const phone = `${countryCode}${mobileNumber}`;
+    const lockKey = getOtpLockKey(phone);
+    const attemptsKey = getOtpAttemptsKey(phone);
+
+    const savedLock = localStorage.getItem(lockKey);
+
+    if (savedLock) {
+      const remaining = new Date(savedLock).getTime() - Date.now();
+
+      if (remaining > 0) {
+        setLockedPhone(phone);
+        setLockedUntil(savedLock);
+        setAttemptsRemaining(0);
+        setIsOtpSent(false);
+        setOtp("");
+        setOtpError("This mobile number is temporarily locked.");
+        return;
+      }
+
+      localStorage.removeItem(lockKey);
+      localStorage.removeItem(attemptsKey);
+    }
+
+    const savedAttempts = Number(localStorage.getItem(attemptsKey));
+    const restoredAttempts =
+      Number.isFinite(savedAttempts) &&
+      savedAttempts > 0 &&
+      savedAttempts <= MAX_OTP_ATTEMPTS
+        ? savedAttempts
+        : MAX_OTP_ATTEMPTS;
+
+    setLockedPhone(null);
+    setLockedUntil(null);
+    setAttemptsRemaining(restoredAttempts);
+    setOtpError("");
+  }, [mobileNumber, countryCode]);
+
+  /* ---------- NEW: countdown for lock ---------- */
+  useEffect(() => {
+    if (!lockedUntil || !lockedPhone) {
+      setLockSeconds(0);
+      return;
+    }
+
+    const updateTimer = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((new Date(lockedUntil).getTime() - Date.now()) / 1000)
+      );
+
+      setLockSeconds(remaining);
+
+      if (remaining === 0) {
+        localStorage.removeItem(getOtpLockKey(lockedPhone));
+        localStorage.removeItem(getOtpAttemptsKey(lockedPhone));
+
+        setLockedUntil(null);
+        setLockedPhone(null);
+        setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+
+        setIsOtpSent(false);
+        setOtp("");
+
+        setOtpError(
+          "Your verification lock has expired. You can request an OTP again."
+        );
+
+        toast.info("You can try verifying again.", toasts);
+      }
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [lockedUntil, lockedPhone]);
+
   useEffect(() => {
     return () => {
       if (profileImage?.startsWith("blob:")) {
@@ -536,22 +625,42 @@ const Register = () => {
     }
 
     if (!smsConsent) {
-      setOtpError(
-        "Please agree to receive SMS messages to continue."
-      );
+      setOtpError("Please agree to receive SMS messages to continue.");
       return;
     }
 
     if (!termsConsent) {
-      setOtpError(
-        "Please accept the Terms and Privacy Policy to continue."
-      );
+      setOtpError("Please accept the Terms and Privacy Policy to continue.");
       return;
     }
 
     if (mobileNumber.length !== 10) {
       setOtpError("Please enter a valid 10-digit mobile number.");
       return;
+    }
+
+    /* NEW: block send if this number is locked */
+    const phone = `${countryCode}${mobileNumber}`;
+    const lockKey = getOtpLockKey(phone);
+    const savedLock = localStorage.getItem(lockKey);
+
+    if (savedLock) {
+      const remaining = new Date(savedLock).getTime() - Date.now();
+
+      if (remaining > 0) {
+        setLockedPhone(phone);
+        setLockedUntil(savedLock);
+        setAttemptsRemaining(0);
+        setIsOtpSent(false);
+        setOtp("");
+        setOtpError(
+          "Too many incorrect OTP attempts. Please wait until the lock expires."
+        );
+        return;
+      }
+
+      localStorage.removeItem(lockKey);
+      localStorage.removeItem(getOtpAttemptsKey(phone));
     }
 
     setIsLoading(true);
@@ -571,6 +680,11 @@ const Register = () => {
       setIsOtpVerified(false);
       setOtp("");
       setOtpTimer(60);
+
+      /* NEW: seed attempts for this number */
+      setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+      localStorage.setItem(getOtpAttemptsKey(phone), String(MAX_OTP_ATTEMPTS));
+
       setStep(1);
 
       toast.success("OTP sent successfully!", toasts);
@@ -580,9 +694,17 @@ const Register = () => {
       }, 300);
     } catch (error) {
       const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Failed to send OTP";
+        error.response?.data?.message || error.message || "Failed to send OTP";
+
+      /* NEW: server may also report a lock on send */
+      if (error.response?.data?.lockedUntil) {
+        const until = error.response.data.lockedUntil;
+        localStorage.setItem(lockKey, until);
+        setLockedPhone(phone);
+        setLockedUntil(until);
+        setAttemptsRemaining(0);
+      }
+
       setOtpError(message);
       toast.error(message, toasts);
     } finally {
@@ -591,6 +713,11 @@ const Register = () => {
   };
 
   const handleVerifyOtp = async () => {
+    if (isCurrentNumberLocked) {
+      setOtpError("This mobile number is temporarily locked.");
+      return;
+    }
+
     if (otp.length !== 6) {
       setOtpError("Please enter the 6-digit OTP.");
       return;
@@ -612,16 +739,75 @@ const Register = () => {
         );
       }
 
+      /* NEW: clear lock + attempts on success */
+      const phone = `${countryCode}${mobileNumber}`;
+      localStorage.removeItem(getOtpLockKey(phone));
+      localStorage.removeItem(getOtpAttemptsKey(phone));
+
+      setLockedUntil(null);
+      setLockedPhone(null);
+      setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+
       setRegistrationCredential(response.data.registrationCredential);
       setIsOtpVerified(true);
       setStep(2);
 
       toast.success("Mobile number verified successfully!", toasts);
     } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "Invalid OTP";
-      setOtpError(message);
-      toast.error(message, toasts);
+      const data = error.response?.data || {};
+      const phone = `${countryCode}${mobileNumber}`;
+
+      /* NEW: server lock response */
+      if (data.lockedUntil) {
+        localStorage.setItem(getOtpLockKey(phone), data.lockedUntil);
+        setLockedPhone(phone);
+        setLockedUntil(data.lockedUntil);
+        setAttemptsRemaining(0);
+
+        setIsOtpSent(false);
+        setOtp("");
+
+        setOtpError(
+          "Too many incorrect attempts. Please try again after 10 minutes."
+        );
+      } else if (typeof data.attemptsRemaining === "number") {
+        /* NEW: server told us how many are left — trust it */
+        setAttemptsRemaining(data.attemptsRemaining);
+        localStorage.setItem(
+          getOtpAttemptsKey(phone),
+          String(data.attemptsRemaining)
+        );
+        setOtpError(data.message || "Invalid OTP. Please try again.");
+      } else {
+        /* FALLBACK: server doesn't track attempts — do it locally */
+        const next = Math.max(0, attemptsRemaining - 1);
+        setAttemptsRemaining(next);
+
+        if (next <= 0) {
+          const until = new Date(Date.now() + OTP_LOCK_MS).toISOString();
+          localStorage.setItem(getOtpLockKey(phone), until);
+          setLockedPhone(phone);
+          setLockedUntil(until);
+          setIsOtpSent(false);
+          setOtp("");
+          setOtpError(
+            "Too many incorrect attempts. Please try again after 10 minutes."
+          );
+        } else {
+          localStorage.setItem(getOtpAttemptsKey(phone), String(next));
+          setOtpError(
+            data.message ||
+              `Invalid OTP. ${next} attempt${next === 1 ? "" : "s"} remaining.`
+          );
+        }
+      }
+
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Invalid OTP",
+        toasts
+      );
     } finally {
       setIsLoading(false);
     }
@@ -657,11 +843,11 @@ const Register = () => {
   };
 
   const handleResendOtp = async () => {
-    if (otpTimer > 0 || isLoading) return;
+    if (otpTimer > 0 || isLoading || isCurrentNumberLocked) return;
     await handleSendOtp();
   };
 
-  /* ================= Photo crop ================= */
+  /* ================= Photo crop (unchanged) ================= */
   const getBaseScale = (w, h, cropSize) =>
     w && h ? Math.max(cropSize / w, cropSize / h) : 1;
 
@@ -820,9 +1006,6 @@ const Register = () => {
     setOffset({ x: 0, y: 0 });
   };
 
-  // Used by BOTH the camera input and the gallery input.
-  // It validates type + size, then opens the crop modal.
-  // (It already clears e.target.value, so the same photo can be picked again.)
   const handlePickImage = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -850,7 +1033,7 @@ const Register = () => {
     e.target.value = "";
   };
 
-  /* ================= Validation ================= */
+  /* ================= Validation (unchanged) ================= */
   const validationSchema = Yup.object({
     firstName: Yup.string()
       .trim()
@@ -888,7 +1071,7 @@ const Register = () => {
       .max(10, "You can select up to 10 languages"),
   });
 
-  /* ================= Submit ================= */
+  /* ================= Submit (unchanged) ================= */
   const registerSubmit = async (values, { setSubmitting }) => {
     if (!isOtpVerified || !registrationCredential) {
       setServerError("Please verify your mobile number again.");
@@ -933,21 +1116,15 @@ const Register = () => {
         profileImageKey: uploaded.key,
       };
 
-      const response = await axios.post(
-        `${Api}/users/`,
-        payload,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${registrationCredential}`,
-          },
-        }
-      );
+      const response = await axios.post(`${Api}/users/`, payload, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${registrationCredential}`,
+        },
+      });
 
       if (!response.data?.success) {
-        throw new Error(
-          response.data?.message || "Registration failed."
-        );
+        throw new Error(response.data?.message || "Registration failed.");
       }
 
       setRegistrationCredential("");
@@ -964,7 +1141,7 @@ const Register = () => {
     }
   };
 
-  /* ================= Shared brand ================= */
+  /* ================= Shared brand (unchanged) ================= */
   const renderBrand = () => (
     <Stack direction="row" spacing={1.2} alignItems="center" sx={{ mb: 3 }}>
       <Avatar
@@ -992,7 +1169,7 @@ const Register = () => {
     </Stack>
   );
 
-  /* ================= STEP 0 — invitation ================= */
+  /* ================= STEP 0 — invitation (unchanged) ================= */
   const renderInvitationStep = () => (
     <>
       {renderBrand()}
@@ -1060,8 +1237,7 @@ const Register = () => {
               {invitation?.referrerName} invited you
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Member since{" "}
-              {formatDate(invitation?.createdAt) || "N/A"}
+              Member since {formatDate(invitation?.createdAt) || "N/A"}
               {" · "}
               {invitation?.city || "Dallas, TX"}
             </Typography>
@@ -1089,6 +1265,10 @@ const Register = () => {
               setIsOtpSent(false);
               setIsOtpVerified(false);
               setOtpError("");
+              setLockedPhone(null);
+              setLockedUntil(null);
+              setLockSeconds(0);
+              setAttemptsRemaining(MAX_OTP_ATTEMPTS);
             }}
             sx={{ width: 100, ...inputSx }}
           >
@@ -1103,9 +1283,7 @@ const Register = () => {
           value={mobileNumber}
           disabled={isOtpSent}
           onChange={(event) => {
-            setMobileNumber(
-              event.target.value.replace(/\D/g, "").slice(0, 10)
-            );
+            setMobileNumber(event.target.value.replace(/\D/g, "").slice(0, 10));
             setOtpError("");
           }}
           InputProps={{
@@ -1233,107 +1411,187 @@ const Register = () => {
     </>
   );
 
-  /* ================= STEP 1 — OTP ================= */
-  const renderOtpStep = () => (
-    <>
-      <Button
-        startIcon={<ArrowBackIcon />}
-        onClick={() => setStep(0)}
-        sx={{
-          color: ORANGE,
-          textTransform: "none",
-          fontWeight: 700,
-          px: 0,
-          mb: 2,
-        }}
-      >
-        Back
-      </Button>
-
-      <Typography variant="h4" sx={headingSx}>
-        Enter your code
-      </Typography>
-
-      <Typography sx={{ mt: 1, color: "#57534E", lineHeight: 1.55 }}>
-        We sent a 6-digit code to {countryCode} {mobileNumber}. It expires
-        in 10 minutes.
-      </Typography>
-
-      <Stack
-        direction="row"
-        spacing={1}
-        justifyContent="space-between"
-        sx={{ mt: 3.5, mb: 1.5 }}
-      >
-        {Array.from({ length: 6 }).map((_, index) => (
-          <TextField
-            key={index}
-            inputRef={(element) => {
-              otpInputRefs.current[index] = element;
-            }}
-            value={otp[index] || ""}
-            onChange={(event) =>
-              handleOtpChange(index, event.target.value)
-            }
-            onKeyDown={(event) => handleOtpKeyDown(index, event)}
-            inputProps={{
-              inputMode: "numeric",
-              maxLength: 1,
-              "aria-label": `OTP digit ${index + 1}`,
-              style: {
-                textAlign: "center",
-                fontSize: 23,
-                fontWeight: 800,
-                padding: "12px 0",
-              },
-            }}
+  /* ================= STEP 1 — OTP (UPDATED with lockout) ================= */
+  const renderOtpStep = () => {
+    /* NEW: If locked, show lock screen instead of OTP inputs */
+    if (isCurrentNumberLocked) {
+      return (
+        <>
+          <Button
+            startIcon={<ArrowBackIcon />}
+            onClick={() => setStep(0)}
             sx={{
-              width: "16%",
-              ...inputSx,
+              color: ORANGE,
+              textTransform: "none",
+              fontWeight: 700,
+              px: 0,
+              mb: 2,
             }}
-          />
-        ))}
-      </Stack>
+          >
+            Back
+          </Button>
 
-      <Typography variant="body2" sx={{ color: "#625D57", mb: 2.5 }}>
-        Didn't get it?{" "}
+          <Typography variant="h4" sx={headingSx}>
+            Verification temporarily locked
+          </Typography>
+
+          <Typography sx={{ mt: 1, color: "#57534E", lineHeight: 1.55 }}>
+            Too many incorrect OTP attempts for {countryCode} {mobileNumber}.
+            Please wait before trying again.
+          </Typography>
+
+          <Box
+            sx={{
+              mt: 3,
+              p: 2.5,
+              borderRadius: "12px",
+              backgroundColor: "#fff1f1",
+              textAlign: "center",
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: 36,
+                fontWeight: 800,
+                color: "#d32f2f",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {formattedCountdown}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Time remaining
+            </Typography>
+          </Box>
+
+          <Typography
+            variant="caption"
+            sx={{
+              display: "block",
+              mt: 2,
+              color: "#625D57",
+              textAlign: "center",
+            }}
+          >
+            You'll be able to request a new code once the timer ends.
+          </Typography>
+        </>
+      );
+    }
+
+    return (
+      <>
         <Button
-          onClick={handleResendOtp}
-          disabled={otpTimer > 0 || isLoading}
+          startIcon={<ArrowBackIcon />}
+          onClick={() => setStep(0)}
           sx={{
-            minWidth: 0,
-            p: 0,
-            textTransform: "none",
             color: ORANGE,
+            textTransform: "none",
             fontWeight: 700,
-            "&.Mui-disabled": { color: "#B99A8E" },
+            px: 0,
+            mb: 2,
           }}
         >
-          Resend code
-        </Button>{" "}
-        {otpTimer > 0
-          ? `(available in 0:${String(otpTimer).padStart(2, "0")})`
-          : ""}
-      </Typography>
+          Back
+        </Button>
 
-      {otpError && (
-        <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-          {otpError}
-        </Alert>
-      )}
+        <Typography variant="h4" sx={headingSx}>
+          Enter your code
+        </Typography>
 
-      <Button
-        fullWidth
-        onClick={handleVerifyOtp}
-        disabled={isLoading || otp.length !== 6}
-        sx={primaryButtonSx}
-      >
-        {isLoading ? "Verifying..." : "Verify"}
-      </Button>
-    </>
-  );
+        <Typography sx={{ mt: 1, color: "#57534E", lineHeight: 1.55 }}>
+          We sent a 6-digit code to {countryCode} {mobileNumber}. It expires
+          in 10 minutes.
+        </Typography>
 
-  /* ================= STEP 2 — Profile ================= */
+        <Stack
+          direction="row"
+          spacing={1}
+          justifyContent="space-between"
+          sx={{ mt: 3.5, mb: 1.5 }}
+        >
+          {Array.from({ length: 6 }).map((_, index) => (
+            <TextField
+              key={index}
+              inputRef={(element) => {
+                otpInputRefs.current[index] = element;
+              }}
+              value={otp[index] || ""}
+              onChange={(event) => handleOtpChange(index, event.target.value)}
+              onKeyDown={(event) => handleOtpKeyDown(index, event)}
+              inputProps={{
+                inputMode: "numeric",
+                maxLength: 1,
+                "aria-label": `OTP digit ${index + 1}`,
+                style: {
+                  textAlign: "center",
+                  fontSize: 23,
+                  fontWeight: 800,
+                  padding: "12px 0",
+                },
+              }}
+              sx={{
+                width: "16%",
+                ...inputSx,
+              }}
+            />
+          ))}
+        </Stack>
+
+        {/* NEW: attempts remaining indicator */}
+        <Typography
+          variant="body2"
+          sx={{
+            textAlign: "center",
+            mb: 1.5,
+            color: attemptsRemaining === 1 ? "#d32f2f" : "#777",
+            fontWeight: attemptsRemaining === 1 ? 700 : 400,
+          }}
+        >
+          {attemptsRemaining} OTP attempt
+          {attemptsRemaining !== 1 ? "s" : ""} remaining
+        </Typography>
+
+        <Typography variant="body2" sx={{ color: "#625D57", mb: 2.5 }}>
+          Didn't get it?{" "}
+          <Button
+            onClick={handleResendOtp}
+            disabled={otpTimer > 0 || isLoading || isCurrentNumberLocked}
+            sx={{
+              minWidth: 0,
+              p: 0,
+              textTransform: "none",
+              color: ORANGE,
+              fontWeight: 700,
+              "&.Mui-disabled": { color: "#B99A8E" },
+            }}
+          >
+            Resend code
+          </Button>{" "}
+          {otpTimer > 0
+            ? `(available in 0:${String(otpTimer).padStart(2, "0")})`
+            : ""}
+        </Typography>
+
+        {otpError && (
+          <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+            {otpError}
+          </Alert>
+        )}
+
+        <Button
+          fullWidth
+          onClick={handleVerifyOtp}
+          disabled={isLoading || otp.length !== 6 || isCurrentNumberLocked}
+          sx={primaryButtonSx}
+        >
+          {isLoading ? "Verifying..." : "Verify"}
+        </Button>
+      </>
+    );
+  };
+
+  /* ================= STEP 2 — Profile (unchanged) ================= */
   const renderProfileStep = () => {
     const displayed = getDisplayedSize(cropSize);
 
@@ -1348,13 +1606,7 @@ const Register = () => {
           approve you.
         </Typography>
 
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={2}
-          sx={{ mb: 3 }}
-        >
-          {/* Hidden inputs live OUTSIDE the Menu so they stay mounted until onChange fires */}
+        <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 3 }}>
           <input
             ref={cameraInputRef}
             type="file"
@@ -1371,7 +1623,6 @@ const Register = () => {
             onChange={handlePickImage}
           />
 
-          {/* Button opens the Camera / Gallery menu */}
           <Button
             onClick={(e) => setPhotoAnchor(e.currentTarget)}
             sx={{
@@ -1440,8 +1691,6 @@ const Register = () => {
             lastName: "",
             city: "",
             gender: "",
-            // TC-6 fix: do NOT pre-select the referrer's languages.
-            // Languages are optional; leave empty.
             languages: [],
           }}
           validationSchema={validationSchema}
@@ -1458,7 +1707,6 @@ const Register = () => {
             setFieldValue,
             setFieldTouched,
           }) => {
-            /* ── Dynamic required-fields helper for the Alert ── */
             const missing = [];
             if (!profileImage) missing.push("a profile photo");
             if (!values.city?.trim()) missing.push("your city");
@@ -1551,10 +1799,7 @@ const Register = () => {
                     slotProps={{
                       popper: { sx: { zIndex: 1500 } },
                       listbox: {
-                        sx: {
-                          maxHeight: 240,
-                          overflowY: "auto",
-                        },
+                        sx: { maxHeight: 240, overflowY: "auto" },
                       },
                     }}
                     renderInput={(params) => (
@@ -1615,8 +1860,8 @@ const Register = () => {
                             onClick={() => {
                               const nextLanguages = selected
                                 ? values.languages.filter(
-                                  (item) => item !== language
-                                )
+                                    (item) => item !== language
+                                  )
                                 : [...values.languages, language];
                               setFieldValue("languages", nextLanguages);
                             }}
@@ -1674,7 +1919,6 @@ const Register = () => {
                     sx={inputSx}
                   />
 
-                  {/* ── TC-5 fix: dynamic progress message ── */}
                   {missing.length === 0 ? (
                     <Alert
                       severity="success"
@@ -1859,7 +2103,7 @@ const Register = () => {
     );
   };
 
-  /* ================= STEP 3 — Waiting ================= */
+  /* ================= STEP 3 — Waiting (unchanged) ================= */
   const renderWaitingStep = () => (
     <>
       {renderBrand()}
@@ -1902,8 +2146,7 @@ const Register = () => {
           { label: "Phone verified", sub: null },
           { label: "Profile submitted", sub: null },
           {
-            label: `Approval from ${invitation?.referrerName || "your referrer"
-              }`,
+            label: `Approval from ${invitation?.referrerName || "your referrer"}`,
             sub: "Reminder sent after 48 hours. Expires in 14 days.",
           },
         ].map((item, index) => {
@@ -1927,13 +2170,9 @@ const Register = () => {
                   backgroundColor: isDone
                     ? "#176B3A"
                     : isCurrent
-                      ? "#FFF1C2"
-                      : "#EFEFEF",
-                  color: isDone
-                    ? "#FFFFFF"
-                    : isCurrent
-                      ? "#9C4A0A"
-                      : "#666",
+                    ? "#FFF1C2"
+                    : "#EFEFEF",
+                  color: isDone ? "#FFFFFF" : isCurrent ? "#9C4A0A" : "#666",
                   border: isCurrent ? "2px solid #C65B11" : "none",
                 }}
               >
