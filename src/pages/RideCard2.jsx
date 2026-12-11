@@ -151,13 +151,16 @@ export default function RideList({ ride, onIcanHelp }) {
   const requestedByMe = Number(myRequest?.seatsRequested || 0);
   const approvedSeats = myRequest?.approvedSeats || 0;
 
-  const cancelledRequestCount = myRequestedRides.filter(
-    (item) =>
-      getRideId(item.rideId)?.toString() === ride._id?.toString() &&
-      item.requestedBy?.toString() === currentUser?._id?.toString() &&
-      item.status === "CANCELLED",
-  ).length;
-  const isBlocked = cancelledRequestCount >= 3;
+  // TC-02: requestedBy may be a populated user object.
+  const currentUserId = currentUser?._id || storedUser?.id;
+  const cancelledRequestCount = myRequestedRides.filter((item) => {
+    const requesterId = item.requestedBy?._id || item.requestedBy;
+    return Boolean(currentUserId) &&
+      String(getRideId(item.rideId)) === String(ride._id) &&
+      String(requesterId) === String(currentUserId) &&
+      item.status === "CANCELLED";
+  }).length;
+  const isBlocked = !isRequest && !alreadyRequested && cancelledRequestCount >= 3;
 
   const myProposalForThisRide = myHelpProposals.find((p) => {
     const reqRideId =
@@ -289,7 +292,7 @@ export default function RideList({ ride, onIcanHelp }) {
   if (womenOnlyMismatch) buttonLabel = "Women riders only";
   else if (genderMismatch) buttonLabel = `Only ${ride.genderPreference} allowed`;
   else if (isRejected) buttonLabel = "Rejected";
-  else if (isBlocked) buttonLabel = "You cancelled too many times";
+  else if (isBlocked) buttonLabel = "Request limit reached";
   else if (isFlightBookingClosed) buttonLabel = "Booking closed";
   else if (isRequest && alreadyOfferedHelp) buttonLabel = myProposalStatus === "ACCEPTED" ? "Offer accepted" : "Offer sent";
   else if (isRequest && isRequestClosed) buttonLabel = "Request closed";
@@ -308,6 +311,7 @@ export default function RideList({ ride, onIcanHelp }) {
 
   const handleButtonClick = (event) => {
     event.stopPropagation();
+    if (buttonDisabled) return;
     if (isRequest) {
       if (typeof onIcanHelp === "function") onIcanHelp(ride);
       return;
@@ -625,7 +629,7 @@ export default function RideList({ ride, onIcanHelp }) {
               </Typography>
             </Box>
 
-            <Tooltip title={!isProfileComplete ? "Complete your profile to 100% before requesting a ride." : ""} arrow>
+            <Tooltip title={isBlocked ? "You have cancelled this ride request 3 times. You cannot request it again." : !isProfileComplete ? "Complete your profile to 100% before requesting a ride." : ""} arrow>
               <Box component="span">
                 <Button
                   variant="contained"

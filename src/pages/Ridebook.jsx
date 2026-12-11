@@ -423,9 +423,19 @@ export default function Ridebook({
     };
 
     try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        toast.error("Please sign in again.", TOASTS);
+        return;
+      }
+
+      const config = {
+        headers: { Authorization: `Bearer ${token}` },
+      };
+
       const res = isEditMode
-        ? await axios.put(`${Api}/bookride/edit/${requestToEdit._id}`, payload)
-        : await axios.post(`${Api}/bookride/${ride._id}`, payload);
+        ? await axios.put(`${Api}/bookride/edit/${requestToEdit._id}`, payload, config)
+        : await axios.post(`${Api}/bookride/${ride._id}`, payload, config);
 
       toast.success(
         res.data.message || (isEditMode ? "Request updated" : "Request sent"),

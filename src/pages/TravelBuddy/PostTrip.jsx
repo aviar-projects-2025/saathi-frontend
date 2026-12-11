@@ -717,8 +717,8 @@ export default function PostTrip() {
       flightNumber: f.flightNumber.trim().toUpperCase(),
       fromCode: airportCode(f.from),
       toCode: airportCode(f.to),
-      departureTime: f.departure,
-      arrivalTime: f.arrival,
+      departureTime: new Date(f.departure).toISOString(),
+      arrivalTime: new Date(f.arrival).toISOString(),
     })),
   });
 
@@ -727,6 +727,12 @@ export default function PostTrip() {
     setSubmitting(true);
 
     try {
+      const hours = prefillTrip?._id ? 1 : 3;
+      const cutoff = Date.now() + hours * 3600000;
+      if (!(new Date(form.flights[0]?.departure).getTime() >= cutoff) || (prefillTrip?._id && !(new Date(prefillTrip.flights?.[0]?.departureTime).getTime() >= cutoff))) {
+        toast.error(`Departure must be at least ${hours} hour(s) away.`, toasts);
+        return;
+      }
       const payload = buildPayload();
       const token = localStorage.getItem("token");
       if (!token) {

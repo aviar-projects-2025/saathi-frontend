@@ -27,6 +27,15 @@ const getOtpAttemptsKey = (mobileNumber) => {
     return `otp-attempts-${mobileNumber}`;
 };
 
+// Restore the count for this phone; never reset it on a resend.
+const readOtpAttempts = (phone) => {
+    const saved = localStorage.getItem(getOtpAttemptsKey(phone));
+    const count = Number(saved);
+    return saved !== null && Number.isInteger(count) &&
+        count >= 0 && count <= MAX_OTP_ATTEMPTS
+        ? count : MAX_OTP_ATTEMPTS;
+};
+
 const Login = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -161,16 +170,7 @@ const Login = () => {
         }
 
         // 2) No lock → restore remaining attempts from storage
-        const savedAttempts = Number(
-            localStorage.getItem(attemptsKey)
-        );
-
-        const restoredAttempts =
-            Number.isFinite(savedAttempts) &&
-                savedAttempts > 0 &&
-                savedAttempts <= MAX_OTP_ATTEMPTS
-                ? savedAttempts
-                : MAX_OTP_ATTEMPTS;
+        const restoredAttempts = readOtpAttempts(phone);
 
         setLockedPhone(null);
         setLockedUntil(null);
@@ -263,8 +263,6 @@ const Login = () => {
 
         const phone = `${countryCode}${cleaned}`;
 
-        console.log(phone, 'phone');
-
         // Check saved lock before sending OTP
         const lockKey = getOtpLockKey(phone);
         const savedLock = localStorage.getItem(lockKey);
@@ -333,13 +331,14 @@ const Login = () => {
             setOtp(["", "", "", "", "", ""]);
             setOtpSent(true);
 
-            setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+            // Prefer the server count when supplied, otherwise retain the saved count.
+            const serverAttempts = data.attemptsRemaining ?? data.data?.attemptsRemaining;
+            const remaining = Number.isInteger(serverAttempts) &&
+                serverAttempts >= 0 && serverAttempts <= MAX_OTP_ATTEMPTS
+                ? serverAttempts : readOtpAttempts(phone);
 
-            // Persist fresh attempt count for this number
-            localStorage.setItem(
-                getOtpAttemptsKey(phone),
-                String(MAX_OTP_ATTEMPTS)
-            );
+            setAttemptsRemaining(remaining);
+            localStorage.setItem(getOtpAttemptsKey(phone), String(remaining));
 
             toast.success("OTP sent successfully", toasts);
 
@@ -565,13 +564,12 @@ const Login = () => {
     const handleChangeNumber = () => {
         const phone = `${countryCode}${cleanedMobile}`;
 
-        localStorage.removeItem(getOtpAttemptsKey(phone));
-
+        // Keep the count for this phone when changing numbers.
         setOtpSent(false);
 
         setOtp(["", "", "", "", "", ""]);
 
-        setAttemptsRemaining(MAX_OTP_ATTEMPTS);
+        setAttemptsRemaining(readOtpAttempts(phone));
 
         setServerError("");
     };
@@ -681,7 +679,7 @@ const Login = () => {
                             select
                             size="small"
                             value={countryCode}
-                            disabled={otpSent}
+                            disabled={otpSent || isSendingOtp}
                             onChange={(e) => {
                                 setCountryCode(e.target.value);
                                 setMobile("");
@@ -710,7 +708,7 @@ const Login = () => {
                         value={mobile}
                         type="text"
                         inputMode="numeric"
-                        disabled={otpSent}
+                        disabled={otpSent || isSendingOtp}
                         onChange={(e) => {
                             const value = e.target.value
                                 .replace(/\D/g, "")

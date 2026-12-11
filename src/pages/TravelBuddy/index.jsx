@@ -136,8 +136,8 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
   const route = trip.flights?.length > 0 ? [trip.flights[0].fromCode, ...trip.flights.map((f) => f.toCode)].join(" → ") : "Unknown route";
   const dateStr = formatTripDate(trip.flights?.[0]?.departureTime, "eee MM/dd/yyyy h:mm a");
 
-  const canEdit = isMine && trip.status === "OPEN" && !trip.isRequestSubmission;
-  const canCancel = isMine && ["OPEN", "MATCHED"].includes(trip.status);
+  const canEdit = getDeparture(trip)?.getTime() >= Date.now() + 10800000 && isMine && trip.status === "OPEN" && !trip.isRequestSubmission;
+  const canCancel = getDeparture(trip)?.getTime() > Date.now() && isMine && ["OPEN", "MATCHED"].includes(trip.status);
 
   return (
     <Paper
@@ -160,7 +160,7 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
         </Box>
       </Stack>
       <Stack direction="row" sx={rowActionsSx}>
-        <StatusChip status={trip.status} />
+        <StatusChip status={(["OPEN", "MATCHED"].includes(trip.status) && getArrival(trip)?.getTime() <= Date.now()) ? "COMPLETED" : trip.status} />
         {trip.status === "OPEN" && trip.isRequestSubmission && (
           <Chip size="small" label="Private offer" sx={{ bgcolor: "#F3E8FF", color: "#6B21A8", fontWeight: 700 }} />
         )}
@@ -254,7 +254,7 @@ function GlobalTripRow({ trip, onViewDetails, currentUserId }) {
         </Box>
       </Stack>
       <Stack direction="row" sx={rowActionsSx}>
-        <StatusChip status={trip.status} />
+        <StatusChip status={(["OPEN", "MATCHED"].includes(trip.status) && getArrival(trip)?.getTime() <= Date.now()) ? "COMPLETED" : trip.status} />
         <Button
           variant="outlined" disableElevation
           onClick={(e) => { e.stopPropagation(); onViewDetails(trip); }}
@@ -285,7 +285,7 @@ function TripDetailsDialog({ trip, onClose, onAction, currentUserId }) {
   const userName = [trip.createdBy?.firstName, trip.createdBy?.lastName].filter(Boolean).join(" ") || "Community member";
   const flights = Array.isArray(trip.flights) ? trip.flights : [];
   const isOwn = String(trip.createdBy?._id || trip.createdBy) === String(currentUserId);
-  const canRequest = !isOwn && trip.status === "OPEN" && !trip.isRequestSubmission;
+  const canRequest = getDeparture(trip)?.getTime() >= Date.now() + 3600000 && !isOwn && trip.status === "OPEN" && !trip.isRequestSubmission;
 
   const dialogBtn = { ...BTN, width: { xs: "100%", sm: "auto" } };
 
@@ -321,7 +321,7 @@ function TripDetailsDialog({ trip, onClose, onAction, currentUserId }) {
         <Stack spacing={2.5}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
             <Typography sx={{ fontSize: 16, fontWeight: 800, color: colors.navy }}>Trip details</Typography>
-            <StatusChip status={trip.status} />
+            <StatusChip status={(["OPEN", "MATCHED"].includes(trip.status) && getArrival(trip)?.getTime() <= Date.now()) ? "COMPLETED" : trip.status} />
           </Stack>
 
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
@@ -400,6 +400,9 @@ export default function TravelBuddy() {
   const [globalTrips, setGlobalTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [searchLoading, setSearchLoading] = useState(true);
+  const [searchError, setSearchError] = useState("");
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const requestedTab = location.state?.activeTab;
   const [activeTab, setActiveTab] = useState(requestedTab || "browse");
   const [selectedTrip, setSelectedTrip] = useState(null);
@@ -409,43 +412,55 @@ export default function TravelBuddy() {
   const currentUser = JSON.parse(localStorage.getItem("user") || "null");
   const currentUserId = currentUser?.id || currentUser?._id;
 
+  // Load personal trips independently of search.
   useEffect(() => {
-    let cancelled = false;
-    const fetchData = async () => {
+    const controller = new AbortController();
+    const fetchMyTrips = async () => {
       try {
-        setLoading(true);
-        const headers = { Authorization: `Bearer ${token}` };
-        const [myTripsRes, globalRes] = await Promise.all([
-          axios.get(`${Api}/travel-buddy/my-trips`, { headers }),
-          axios.get(`${Api}/travel-buddy`, { headers, params: { search } }),
-        ]);
-        if (!cancelled) {
-          setMyTrips(Array.isArray(myTripsRes.data?.data) ? myTripsRes.data.data : []);
-          setGlobalTrips(Array.isArray(globalRes.data?.data) ? globalRes.data.data : []);
+        const res = await axios.get(`${Api}/travel-buddy/my-trips`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setMyTrips(Array.isArray(res.data?.data) ? res.data.data : []);
         }
       } catch (err) {
-        console.error("Failed to fetch Travel Buddy trips", err);
+        if (!controller.signal.aborted) console.error("Failed to fetch my trips", err);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
-    const timer = setTimeout(fetchData, 300);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [search, token]);
+    fetchMyTrips();
+    return () => controller.abort();
+  }, [token, refreshVersion]);
 
-  const reloadTrips = async () => {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const [myRes, globalRes] = await Promise.all([
-        axios.get(`${Api}/travel-buddy/my-trips`, { headers }),
-        axios.get(`${Api}/travel-buddy`, { headers, params: { search } }),
-      ]);
-      setMyTrips(Array.isArray(myRes.data?.data) ? myRes.data.data : []);
-      setGlobalTrips(Array.isArray(globalRes.data?.data) ? globalRes.data.data : []);
-    } catch (err) {
-      console.error("Failed to reload trips", err);
-    }
-  };
+  // Debounce only public trip search; never unmount the search input.
+  useEffect(() => {
+    const controller = new AbortController();
+    setSearchLoading(true);
+    setSearchError("");
+    const timer = setTimeout(async () => {
+      try {
+        const res = await axios.get(`${Api}/travel-buddy`, {
+          headers: { Authorization: `Bearer ${token}` },
+          params: { search: search.trim() },
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setGlobalTrips(Array.isArray(res.data?.data) ? res.data.data : []);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setSearchError(err.response?.data?.message || "Unable to load trips. Please try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    }, 400);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [search, token, refreshVersion]);
+
+  const reloadTrips = () => setRefreshVersion(v => v + 1);
 
   const handleGlobalAction = (trip) => {
     if (!trip?._id || trip.status !== "OPEN") return;
@@ -455,6 +470,7 @@ export default function TravelBuddy() {
       }
       return;
     }
+    if (!(getDeparture(trip)?.getTime() >= Date.now() + 3600000)) return;
     const targetRole = trip.role === "parent" ? "companion" : "parent";
     setSelectedTrip(null);
     navigate("/post-trip", {
@@ -479,33 +495,14 @@ export default function TravelBuddy() {
     }
   };
 
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
-  const openTrips = myTrips
-    .filter((trip) => {
-      if (trip.status !== "OPEN") return false;
-      const departure = getDeparture(trip);
-      if (!departure) return true;
-      return departure.getTime() > now;
-    })
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-
-  const upcomingTrips = myTrips
-    .filter((trip) => {
-      if (trip.status !== "MATCHED") return false;
-      const departure = getDeparture(trip);
-      return departure && departure.getTime() > now;
-    })
-    .sort((a, b) => getDeparture(a).getTime() - getDeparture(b).getTime());
-
-  const currentTrips = myTrips
-    .filter((trip) => {
-      if (trip.status !== "MATCHED") return false;
-      const departure = getDeparture(trip);
-      const arrival = getArrival(trip);
-      return departure && arrival && departure.getTime() <= now && arrival.getTime() > now;
-    })
-    .sort((a, b) => getDeparture(a).getTime() - getDeparture(b).getTime());
+  const openTrips = [...myTrips].sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  const active = trip => ["OPEN", "MATCHED"].includes(trip.status);
+  const upcomingTrips = myTrips.filter(t => active(t) && getDeparture(t)?.getTime() > now);
+  const currentTrips = myTrips.filter(t => active(t) && getDeparture(t)?.getTime() <= now && getArrival(t)?.getTime() > now);
+  const browsableTrips = globalTrips.filter(t => getDeparture(t)?.getTime() >= now + 3600000);
 
   const historyTrips = myTrips
     .filter((trip) => {
@@ -632,7 +629,7 @@ export default function TravelBuddy() {
             </Stack>
           </Box>
 
-          {loading ? (
+          {loading && activeTab !== "browse" ? (
             <Box display="flex" justifyContent="center" py={8}><CircularProgress size={32} sx={{ color: colors.rust }} /></Box>
           ) : (
             <Fade in timeout={250}>
@@ -651,26 +648,30 @@ export default function TravelBuddy() {
                       />
                     </Paper>
                     <Stack spacing={{ xs: 1.5, sm: 1.75 }} sx={{ mb: 2.5 }}>
-                      {globalTrips.length ? globalTrips.map((trip) => <GlobalTripRow key={trip._id} trip={trip} onViewDetails={setSelectedTrip} currentUserId={currentUserId} />) : renderEmpty("No public trips found matching your search.")}
+                      {searchLoading ? (
+                        <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} sx={{ color: colors.rust }} /></Box>
+                      ) : searchError ? (
+                        <Alert severity="error" action={<Button onClick={reloadTrips}>Retry</Button>}>{searchError}</Alert>
+                      ) : browsableTrips.length ? browsableTrips.map((trip) => <GlobalTripRow key={trip._id} trip={trip} onViewDetails={setSelectedTrip} currentUserId={currentUserId} />) : renderEmpty("No public trips found matching your search.")}
                     </Stack>
                   </>
                 )}
                 {activeTab === "current" && (
                   <>
-                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>Matched trips happening right now.</Typography>
+                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>Trips happening right now.</Typography>
                     {renderList(currentTrips, "You don't have any current trips.")}
                   </>
                 )}
                 {activeTab === "upcoming" && (
                   <>
-                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>Confirmed matches with future departure dates appear here.</Typography>
-                    {renderList(upcomingTrips, "You don't have any upcoming matched trips yet.")}
+                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>All active trips with future departure dates appear here.</Typography>
+                    {renderList(upcomingTrips, "You don't have any upcoming trips yet.")}
                   </>
                 )}
                 {activeTab === "mine" && (
                   <>
-                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>Open trips, including private offers awaiting a response.</Typography>
-                    {renderList(openTrips, "You don't have any open trips.", true)}
+                    <Typography sx={{ color: colors.muted, mb: 2, fontSize: 13.5 }}>All your trips, including completed and cancelled trips.</Typography>
+                    {renderList(openTrips, "You don't have any trips.", true)}
                   </>
                 )}
                 {activeTab === "history" && (
