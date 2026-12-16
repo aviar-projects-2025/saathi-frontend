@@ -414,6 +414,20 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   const isEditMode = Boolean(ride);
   const currentUser = useUser();
 
+  const getAuthConfig = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      throw new Error("Please log in to continue");
+    }
+
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  };
+
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const { refreshRides } = useRide();
   const TOASTS = ToastConfig();
@@ -864,16 +878,32 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
     try {
       setSaving(true);
       setServerError("");
-      const res = await axios.patch(`${Api}/rides/edit/${ride._id || ride.id}`, buildOfferPayload());
-      const updated = res.data?.data || { ...ride, ...buildOfferPayload() };
+
+      const res = await axios.patch(
+        `${Api}/rides/edit/${ride._id || ride.id}`,
+        buildOfferPayload(),
+        getAuthConfig()
+      );
+
+      const updated = res.data?.data || {
+        ...ride,
+        ...buildOfferPayload(),
+      };
+
       toast.success("Ride updated", TOASTS);
       refreshRides();
       onSave?.(updated);
       setSubmitted(true);
+
       setTimeout(() => onClose?.(), 1200);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to update ride");
-      toast.error(err.response?.data?.message || "Failed to update ride", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update ride";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
@@ -881,22 +911,43 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
   const createRequest = async () => {
     if (!validateRequest()) return;
+
     try {
       setSaving(true);
       setServerError("");
-      await axios.post(`${Api}/rides/`, buildRequestPayload());
+
+      await axios.post(
+        `${Api}/rides/`,
+        buildRequestPayload(),
+        getAuthConfig()
+      );
+
       toast.success(
         "Request posted. Drivers going your way will see it and can offer a seat.",
         TOASTS
       );
+
       setSubmitted(true);
+
       setTimeout(() => {
         if (onClose) onClose();
-        navigate("/myride", { state: { tab: 2, refresh: true, refreshKey: Date.now() } });
+
+        navigate("/myride", {
+          state: {
+            tab: 2,
+            refresh: true,
+            refreshKey: Date.now(),
+          },
+        });
       }, 1400);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to post request");
-      toast.error(err.response?.data?.message || "Failed to post request", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to post request";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
@@ -904,19 +955,36 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
   const updateRequestRide = async () => {
     if (!validateRequest()) return;
+
     try {
       setSaving(true);
       setServerError("");
-      const res = await axios.patch(`${Api}/rides/edit/${ride._id || ride.id}`, buildRequestPayload());
-      const updated = res.data?.data || { ...ride, ...buildRequestPayload() };
+
+      const res = await axios.patch(
+        `${Api}/rides/edit/${ride._id || ride.id}`,
+        buildRequestPayload(),
+        getAuthConfig()
+      );
+
+      const updated = res.data?.data || {
+        ...ride,
+        ...buildRequestPayload(),
+      };
+
       toast.success("Request updated", TOASTS);
       refreshRides();
       onSave?.(updated);
       setSubmitted(true);
+
       setTimeout(() => onClose?.(), 1200);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to update request");
-      toast.error(err.response?.data?.message || "Failed to update request", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update request";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
