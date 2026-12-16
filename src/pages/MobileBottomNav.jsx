@@ -71,7 +71,7 @@ export default function MobileBottomNav() {
     {
       label: "Settings",
       icon: <SettingsIcon />,
-      link: "/myprofile",
+      link: "/settings",
     },
   ];
 

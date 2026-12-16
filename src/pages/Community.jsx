@@ -101,7 +101,7 @@ export default function Community() {
           <Button variant="contained" onClick={() => setGateOpen(false)} sx={GATE_BTN}>Not now</Button>
           <Button
             variant="contained"
-            onClick={() => navigate("/user-profile", { state: { openEditProfile: true } })}
+            onClick={() => navigate("/profile", { state: { openEditProfile: true } })}
             sx={{ ...GATE_BTN, ml: "0 !important" }}
           >
             Update profile

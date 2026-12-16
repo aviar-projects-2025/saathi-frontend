@@ -1011,7 +1011,7 @@ export default function FindRides() {
           </Button>
           <Button
             variant="contained"
-            onClick={() => navigate("/user-profile", { state: { openEditProfile: true } })}
+            onClick={() => navigate("/profile", { state: { openEditProfile: true } })}
             sx={dialogButtonSx}
           >
             Update profile

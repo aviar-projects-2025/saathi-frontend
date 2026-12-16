@@ -1,3 +1,4 @@
+import { getDriverStats } from "../utils/driverStats";
 // components/RideCard2.jsx
 import React, { useEffect, useState } from "react";
 import axios from "axios";
@@ -64,6 +65,7 @@ export default function RideList({ ride, onIcanHelp }) {
   const storedUser = JSON.parse(localStorage.getItem("user"));
 
   const user = ride?.createdBy || {};
+  const stats = getDriverStats(user);
   const totalSeat = ride?.totalSeats;
   const isFlight = ride?.modeOfTravel === "Flight";
   const isProfileComplete = completion === 100;
@@ -74,7 +76,10 @@ export default function RideList({ ride, onIcanHelp }) {
 
   const myReqRides = async () => {
     try {
-      const res = await axios.get(`${Api}/bookride/${storedUser?.id}?type=requested`);
+      const token = localStorage.getItem("token");
+      const id = currentUser?._id || currentUser?.id || storedUser?.id;
+      if (!token || !id) return;
+      const res = await axios.get(`${Api}/bookride/${id}?type=requested`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.data.success) setMyRequestedRides(res.data.data || []);
     } catch (error) {
       console.log(error.message);
@@ -106,7 +111,7 @@ export default function RideList({ ride, onIcanHelp }) {
     myReqRides();
     fetchMyHelpProposals();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshRide]);
+  }, [refreshRide, currentUser?._id, currentUser?.id]);
 
   const userName =
     `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Saathi User";
@@ -136,17 +141,18 @@ export default function RideList({ ride, onIcanHelp }) {
     : "";
 
   const pendingRequest = myRequestedRides.find(
-    (item) => getRideId(item.rideId) === ride._id,
+    (item) => String(getRideId(item.rideId)) === String(ride._id),
   );
   const pendingReqSeats = pendingRequest?.pendingReqSeats ?? 0;
 
   const currentRequest = myRequestedRides.find(
-    (req) => getRideId(req.rideId) === ride._id && req.status !== "CANCELLED",
+    (req) => String(getRideId(req.rideId)) === String(ride._id) && !["CANCELLED", "AUTO_REJECTED"].includes(req.status),
   );
   const alreadyRequested = !!currentRequest;
 
   const myRequest = currentRequest;
   const isRejected = myRequest?.status === "REJECTED";
+  const isAutoRejected = !myRequest && myRequestedRides.some(item => String(getRideId(item.rideId)) === String(ride._id) && item.status === "AUTO_REJECTED");
   const isAccepted = myRequest?.status === "ACCEPTED";
   const requestedByMe = Number(myRequest?.seatsRequested || 0);
   const approvedSeats = myRequest?.approvedSeats || 0;
@@ -245,6 +251,7 @@ export default function RideList({ ride, onIcanHelp }) {
 
   if (durationText) chips.push({ label: durationText, ...CHIP.slate });
 
+  if (isAutoRejected) chips.push({ label: "Auto-rejected", ...CHIP.red });
   if (isRejected) chips.push({ label: "Rejected", ...CHIP.red });
 
   if (myRequest && !isRejected) {
@@ -328,9 +335,8 @@ export default function RideList({ ride, onIcanHelp }) {
 
   const TrustLine = ({
     invitedBy,
-    ridesGiven,
-    rating,
-    reviewCount,
+    rideLabel,
+    ratingLabel,
   }) => {
     return (
       <Box
@@ -445,9 +451,7 @@ export default function RideList({ ride, onIcanHelp }) {
                 lineHeight: 1.3,
               }}
             >
-              {ridesGiven === "New Member"
-                ? "New Member"
-                : `${ridesGiven} rides given & taken`}
+              {rideLabel}
             </Typography>
           </Box>
 
@@ -497,7 +501,7 @@ export default function RideList({ ride, onIcanHelp }) {
                 lineHeight: 1.3,
               }}
             >
-              {rating} ({reviewCount})
+              {ratingLabel}
             </Typography>
           </Box>
         </Box>
@@ -579,13 +583,8 @@ export default function RideList({ ride, onIcanHelp }) {
 
             <TrustLine
               invitedBy={ride?.createdBy?.referredBy ? ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName : "Founding Member"}
-              ridesGiven={
-                (ride?.createdBy?.completedRideCount || 0) > 0
-                  ? ride?.createdBy?.completedRideCount
-                  : "New Member"
-              }
-              rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
-              reviewCount={ride?.createdBy?.ratingCount || 0}
+              rideLabel={stats.rideLabel}
+              ratingLabel={stats.ratingLabel}
             />
 
             <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", mt: 0.5, gap: { xs: 0.55, md: 0.85 }, width: "100%", minWidth: 0 }}>
@@ -700,6 +699,8 @@ export default function RideList({ ride, onIcanHelp }) {
         onClose={() => setOpenEditModal(false)}
         ride={selectedRide}
         allMyRequests={myRequestedRides}
+        myRequestedRides={myRequestedRides}
+        setMyRequestedRides={setMyRequestedRides}
         setAllMyRequests={setMyRequestedRides}
         maxSeats={maxSeatsForDialog}
         remainingSeatsForUser={remainingSeatsForUser}

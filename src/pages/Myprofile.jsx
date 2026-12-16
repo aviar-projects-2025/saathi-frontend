@@ -327,6 +327,13 @@ const MyProfileSettings = () => {
     "& .MuiSwitch-track": { bgcolor: "#D1D5DB" },
   };
 
+  const countryCode =
+    import.meta.env.VITE_COUNTRY_CODE_VALIDATION === "production"
+      ? "+1"
+      : "+91";
+
+  const mobileLastFour = currentUser?.mobile?.slice(-4);
+
   return (
     <Box sx={{
       bgcolor: BG,
@@ -349,12 +356,16 @@ const MyProfileSettings = () => {
               <Typography sx={{ fontSize: 14, fontWeight: 500, color: TEXT_PRIMARY }}>
                 Mobile number
               </Typography>
+
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0 }}>
                 <Typography sx={{ fontSize: 14, color: TEXT_MUTED }}>
-                  {currentUser?.mobile ? `+1 (***) ***-${currentUser.mobile.slice(-4)}` : "+1 (***) ***-XXXX"}
+                  {currentUser?.mobile
+                    ? `${countryCode} (***) ***-${mobileLastFour}`
+                    : `${countryCode} (***) ***-XXXX`}
                 </Typography>
+
                 <Button
-                  onClick={() => navigate("/user-profile")}
+                  onClick={() => navigate("/profile")}
                   disableRipple
                   sx={{
                     textTransform: "none",

@@ -1,3 +1,4 @@
+import { getDriverStats } from "../utils/driverStats";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -60,10 +61,9 @@ export default function Ridebook({
   const theme = useTheme();
   const { currentUser } = useUser();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const user = JSON.parse(localStorage.getItem("user"));
+  const stats = getDriverStats(ride?.createdBy);
   const isFlight = ride?.modeOfTravel === "Flight";
   const isEditMode = Boolean(requestToEdit);
-  const [requests, setRequests] = useState();
   const [requestLoading, setRequestLoading] = useState(false);
   const [conflictMsg, setConflictMsg] = useState("");
   const [checkingConflict, setCheckingConflict] = useState(false);
@@ -130,7 +130,7 @@ export default function Ridebook({
         return prev;
       }
       const updatedMembers = [...prev.members, { name: "", age: "" }];
-      return { ...prev, members: updatedMembers, seatsRequested: updatedMembers.length };
+      return { ...prev, members: updatedMembers, seatsRequested: updatedMembers.length, membersCount: updatedMembers.length };
     });
   };
 
@@ -141,7 +141,7 @@ export default function Ridebook({
     }
     setRequestData((prev) => {
       const updatedMembers = prev.members.filter((_, i) => i !== index);
-      return { ...prev, members: updatedMembers };
+      return { ...prev, members: updatedMembers, seatsRequested: updatedMembers.length, membersCount: updatedMembers.length };
     });
   };
 
@@ -160,7 +160,7 @@ export default function Ridebook({
           currentMembers.push({ name: "", age: "" });
         }
       }
-      return { ...prev, seatsRequested: seats, members: currentMembers };
+      return { ...prev, seatsRequested: seats, membersCount: currentMembers.length, members: currentMembers };
     });
   };
 
@@ -181,7 +181,7 @@ export default function Ridebook({
     setRequestData((prev) => {
       const updatedMembers = [...prev.members];
       updatedMembers[index] = { ...updatedMembers[index], [field]: value };
-      return { ...prev, members: updatedMembers };
+      return { ...prev, members: updatedMembers, seatsRequested: updatedMembers.length, membersCount: updatedMembers.length };
     });
   };
 
@@ -229,21 +229,6 @@ export default function Ridebook({
     }
   }, [open, ride, requestToEdit, currentUser]);
 
-  useEffect(() => {
-    getRidebook();
-  }, []);
-
-  const getRidebook = async () => {
-    try {
-      if (!user?.id) return;
-      const res = await axios.get(`${Api}/bookride/send/${user.id}`);
-      setRequests(res.data.data);
-    } catch (error) {
-      console.log(error);
-      toast.error(error.response?.data?.message || "Request failed", TOASTS);
-    }
-  };
-
   const handleMembersCountChange = (value) => {
     if (isEditMode) return;
     if (value === "") {
@@ -260,6 +245,7 @@ export default function Ridebook({
     setRequestData((prev) => ({
       ...prev,
       membersCount: count,
+      seatsRequested: count,
       members: Array.from(
         { length: count },
         (_, i) => prev.members[i] || defaultSelfMember()
@@ -304,12 +290,12 @@ export default function Ridebook({
     return true;
   };
 
-  const myRequest = myRequestedRides?.find(
-    (item) => item.rideId === ride._id && item.status !== "CANCELLED"
+  const myRequest = requestToEdit || (myRequestedRides || allMyRequests || []).find(
+    (item) => ride?._id && String(item.rideId?._id || item.rideId) === String(ride._id) && ["PENDING", "ACCEPTED"].includes(item.status)
   );
   const isAccepted = myRequest?.status === "ACCEPTED";
   const requestedByMe = Number(myRequest?.seatsRequested || 0);
-  const pendingSeatsByMe = isAccepted ? 0 : requestedByMe;
+  const pendingSeatsByMe = Number(myRequest?.pendingReqSeats ?? (isAccepted ? 0 : requestedByMe));
 
   /* ★ CONFLICT PREFLIGHT — fetch current + upcoming rides and check overlap */
   const checkConflictWithMyRides = async () => {
@@ -394,17 +380,18 @@ export default function Ridebook({
     if (isSubmittingRef.current) return;
     if (!validate()) return;
 
+    isSubmittingRef.current = true;
+    setRequestLoading(true);
     /* ★ Conflict preflight */
     setConflictMsg("");
     const conflict = await checkConflictWithMyRides();
     if (conflict) {
       setConflictMsg(conflict);
       toast.error(conflict, TOASTS);
+      isSubmittingRef.current = false;
+      setRequestLoading(false);
       return;
     }
-
-    isSubmittingRef.current = true;
-    setRequestLoading(true);
 
     const userMobile = currentUser?.mobile;
     const storedUser = JSON.parse(localStorage.getItem("user"));
@@ -413,7 +400,7 @@ export default function Ridebook({
 
     const payload = {
       firstName: storedUser?.firstName,
-      requestedBy: storedUser?.id,
+      requestedBy: currentUser?._id || currentUser?.id || storedUser?.id,
       seatsRequested: isFlight ? null : seatsRequested,
       membersCount: seatsRequested,
       pendingMembers: membersToSubmit,
@@ -531,7 +518,7 @@ export default function Ridebook({
 
   const TrustLine = ({
     invitedBy,
-    ridesGiven = 0,
+    rideLabel,
     memberSince,
   }) => {
 
@@ -584,9 +571,7 @@ export default function Ridebook({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
           <DirectionsCarOutlinedIcon sx={{ ...iconStyle, color: "#64748B" }} />
           <Typography sx={textStyle}>
-            {ridesGiven === "New Member"
-              ? "New Member"
-              : `${ridesGiven} rides given`}
+            {rideLabel}
           </Typography>
         </Box>
 
@@ -684,7 +669,7 @@ export default function Ridebook({
               wordBreak: "break-word",
             }}
           >
-            {ride?.from || "—"}
+            {ride?.fromPublic || ride?.fromAirport || "—"}
           </Typography>
 
           <ArrowForwardIcon sx={{ fontSize: 16, color: ORANGE, flexShrink: 0 }} />
@@ -705,7 +690,7 @@ export default function Ridebook({
               wordBreak: "break-word",
             }}
           >
-            {ride?.destination || "—"}
+            {ride?.destinationPublic || ride?.toAirport || "—"}
           </Typography>
         </Box>
 
@@ -775,11 +760,9 @@ export default function Ridebook({
                 <Typography
                   sx={{ fontSize: "0.7rem", fontWeight: 600, color: "#8A6515" }}
                 >
-                  {ride?.createdBy?.ratingAvg || 0}
+                  {stats.ratingLabel}
                 </Typography>
-                <Typography sx={{ fontSize: "0.65rem", color: "#8A6515" }}>
-                  ({ride?.createdBy?.ratingCount || 0})
-                </Typography>
+
               </Box>
             </Box>
 
@@ -788,17 +771,13 @@ export default function Ridebook({
               {/* <TrustLine
               invitedBy={"Sakthivel Ayyanar"}
               ridesGiven={ride?.createdBy?.totalRides || 12}
-              // rating={ride?.createdBy?.ratingAvg || 0}
+              // rating={stats.ratingLabel}
              
             /> */}
 
               <TrustLine
                 invitedBy={ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName}
-                ridesGiven={
-                  (ride?.createdBy?.completedRideCount || 0) > 0
-                    ? ride?.createdBy?.completedRideCount
-                    : "New Member"
-                }
+                rideLabel={stats.rideLabel}
                 // rating={Number(ride?.createdBy?.ratingAvg || 0).toFixed(1)}
                 // reviewCount={ride?.createdBy?.ratingCount || 0}
                 memberSince={formatingDate(ride?.createdBy?.createdAt)}
