@@ -464,7 +464,7 @@ export default function FindRides() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      console.log(res, 'res')
+      console.log(res, 'ressssss')
 
       const body = res?.data || {};
       const newRides = Array.isArray(body.data) ? body.data : [];
