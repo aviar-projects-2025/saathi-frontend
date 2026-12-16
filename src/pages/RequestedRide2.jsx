@@ -137,6 +137,12 @@ const RequestRide = () => {
     const toasts = ToastConfig();
     const { refreshRide } = useRide();
 
+    const getAuthConfig = () => ({
+        headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+    });
+
     useEffect(() => {
         fetchAllSends();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +152,7 @@ const RequestRide = () => {
         try {
             setLoadingRequests(true);
             if (!user?.id) return;
-            const res = await axios.get(`${Api}/bookride/send/${user.id}`);
+            const res = await axios.get(`${Api}/bookride/send/${user.id}`, getAuthConfig());
             setAllMyRequests(res.data?.data || []);
         } catch (error) {
             console.error("Error fetching requests:", error);
@@ -182,11 +188,11 @@ const RequestRide = () => {
         );
 
     const patchCancel = (id, type) =>
-        axios.patch(`${Api}/bookride/${id}/status?type=${type}`, {
+        axios.patch(`${Api}/bookride/${id}/status?type=${type}`,{
             status: "CANCELLED",
             cancelledBy: user?.id,
             cancelledAt: new Date().toISOString(),
-        });
+        }, getAuthConfig());
 
     const handleConfirmCancel = async () => {
         if (!selectedRequest) return;
@@ -269,7 +275,7 @@ const RequestRide = () => {
             "Saathi User";
         const initials = `${creator.firstName?.[0] || ""}${creator.lastName?.[0] || ""}`.toUpperCase();
 
-        console.log(ride,'ride')
+        console.log(ride, 'ride')
         const routeFrom = isFlight ? ride.fromAirport || ride.fromPublic : ride.fromPublic;
         const routeTo = isFlight ? ride.toAirport || ride.destinationPublic : ride.destinationPublic;
 
