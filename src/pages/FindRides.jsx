@@ -464,8 +464,6 @@ export default function FindRides() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      console.log(res, 'ressssss')
-
       const body = res?.data || {};
       const newRides = Array.isArray(body.data) ? body.data : [];
 
@@ -1154,6 +1152,10 @@ export default function FindRides() {
                     Search
                   </Button>
                 </Stack>
+
+                <Typography sx={{ fontSize: { xs: 11.5, sm: 12 }, color: "#929595ff", mt: 0.75 }}>
+                  The exact pickup address is shared after the driver accepts; message the driver in the app.
+                </Typography>
 
                 <Divider sx={{ my: { xs: 1.25, sm: 1.75 } }} />
 

@@ -96,7 +96,7 @@ const getStatusChips = (request) => {
             rejectedSeats > 0
                 ? approvedAndRejected
                 : `You have ${plural(approvedSeats, "approved seat")}`;
-    else label = `You applied for ${plural(requestedByMe, "seat")}`;
+    else label = `You applied for ${plural(requestedByMe, "seat")} - Pending`;
 
     const color = isAccepted
         ? CHIP.green

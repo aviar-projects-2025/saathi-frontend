@@ -541,7 +541,7 @@ function RideCard({
               k.label === "🚗 You’re offering a ride"
                 ? isOwner
                   ? "🚗 You’re offering a ride"
-                  : "🚗 You Requested a ride"
+                  : "🚗 You Requested a ride - Seat confirmed"
                 : k.label
             }
               sx={{

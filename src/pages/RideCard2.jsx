@@ -151,6 +151,7 @@ export default function RideList({ ride, onIcanHelp }) {
   const alreadyRequested = !!currentRequest;
 
   const myRequest = currentRequest;
+  console.log(myRequest,'myRequest')
   const isRejected = myRequest?.status === "REJECTED";
   const isAutoRejected = !myRequest && myRequestedRides.some(item => String(getRideId(item.rideId)) === String(ride._id) && item.status === "AUTO_REJECTED");
   const isAccepted = myRequest?.status === "ACCEPTED";

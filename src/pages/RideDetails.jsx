@@ -372,7 +372,9 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
                 lineHeight: 1.3,
               }}
             >
-              {rating} ({reviewCount})
+              {Number(rating) > 0 && Number(reviewCount) > 0
+                ? `${Number(rating).toFixed(1)} (${reviewCount})`
+                : "No Rating Yet"}
             </Typography>
           </Box>
         </Box>
@@ -574,6 +576,7 @@ export default function RideDetailsModal({
   const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
   const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
   const hasProposal = Boolean(ride?.helpProposalId);
+  console.log(viewerIsAcceptedPassenger,'viewerIsAcceptedPassenger')
   const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
 
   const displayFrom = canSeePrivate ? ride?.from : ride?.fromPublic || derivePublicLocationLabel(ride?.from);
