@@ -313,7 +313,7 @@ const EditProfile = ({ open, onClose }) => {
         } catch (error) {
             setMobileError(
                 error?.response?.data?.message ||
-                "Invalid or expired OTP", toasts
+                "Invalid or expired OTP"
             );
         } finally {
             setOtpLoading(false);
@@ -616,7 +616,7 @@ const EditProfile = ({ open, onClose }) => {
             await axios.post(`${Api}/users/update/${currentUser?._id}`, data);
             await getuserData();
 
-            toast.success("Profile Updated");
+            toast.success("Profile Updated", toasts);
             handleCloseProfile();
         } catch (error) {
             console.error(

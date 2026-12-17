@@ -5,7 +5,6 @@ import { toast } from "react-toastify";
 import Api from "../../Api";
 import ToastConfig from "../../components/ToastConfig";
 
-
 import {
   Avatar,
   Box,
@@ -53,12 +52,12 @@ const theme = createTheme({
 /* ─────────── Responsive style tokens ─────────── */
 const BTN_WIDTH = 200;
 const buttonBase = {
-  height: { xs: 44, sm: 46 },
-  minHeight: { xs: 44, sm: 46 },
-  px: 2,
+  height: { xs: 40, sm: 44, md: 46 },
+  minHeight: { xs: 40, sm: 44, md: 46 },
+  px: { xs: 1.5, sm: 2 },
   py: 0,
   borderRadius: 2,
-  fontSize: { xs: 13.5, sm: 14 },
+  fontSize: { xs: 12, sm: 13, md: 14 },
   fontWeight: 700,
   lineHeight: 1.2,
   textAlign: "center",
@@ -67,12 +66,11 @@ const buttonBase = {
   minWidth: 0,
 };
 
-
 const buttonGroupSx = {
   display: "grid",
   gridAutoFlow: { xs: "row", sm: "column" },
   gridAutoColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr)", md: `${BTN_WIDTH}px` },
-  gap: 1.25,
+  gap: { xs: 1, sm: 1.25 },
   width: { xs: "100%", md: "auto" },
   flexShrink: 0,
   justifyContent: { xs: "stretch", md: "end" },
@@ -88,13 +86,13 @@ const TONES = {
 const SectionLabel = ({ children }) => (
   <Typography
     sx={{
-      fontSize: 11.5,
+      fontSize: { xs: 10.5, sm: 11, md: 11.5 },
       fontWeight: 700,
       letterSpacing: 0.3,
       textTransform: "uppercase",
       color: c.muted,
-      mt: { xs: 2.5, sm: 3 },
-      mb: 1.5,
+      mt: { xs: 2, sm: 2.5, md: 3 },
+      mb: { xs: 1, sm: 1.25, md: 1.5 },
       lineHeight: 1.4,
       overflowWrap: "anywhere",
     }}
@@ -168,7 +166,7 @@ const MatchCard = memo(function MatchCard({
     <Paper
       variant="outlined"
       sx={{
-        p: { xs: 1.5, sm: 2 },
+        p: { xs: 1.25, sm: 1.75, md: 2 },
         borderRadius: 3,
         bgcolor: "#fff",
         minWidth: 0,
@@ -178,22 +176,22 @@ const MatchCard = memo(function MatchCard({
     >
       <Stack
         direction={{ xs: "column", md: "row" }}
-        spacing={{ xs: 1.5, md: 2 }}
+        spacing={{ xs: 1.25, sm: 1.5, md: 2 }}
         alignItems={{ xs: "stretch", md: "center" }}
       >
         <Stack
           direction="row"
-          spacing={{ xs: 1.5, sm: 2 }}
+          spacing={{ xs: 1.25, sm: 1.5, md: 2 }}
           alignItems="center"
           sx={{ flex: 1, minWidth: 0 }}
         >
           <Avatar
             sx={{
-              width: { xs: 40, sm: 46 },
-              height: { xs: 40, sm: 46 },
+              width: { xs: 36, sm: 42, md: 46 },
+              height: { xs: 36, sm: 42, md: 46 },
               bgcolor: t.avatarBg,
               color: t.avatarText,
-              fontSize: 15,
+              fontSize: { xs: 13, sm: 14, md: 15 },
               fontWeight: 700,
               flexShrink: 0,
             }}
@@ -203,22 +201,22 @@ const MatchCard = memo(function MatchCard({
 
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-              <Typography sx={{ fontWeight: 800, fontSize: { xs: 15, sm: 16 }, color: c.navy, overflowWrap: "anywhere" }}>
+              <Typography sx={{ fontWeight: 800, fontSize: { xs: 13.5, sm: 15, md: 16 }, color: c.navy, overflowWrap: "anywhere" }}>
                 {match.name}
               </Typography>
               <Chip
                 label={match.tier}
                 size="small"
-                sx={{ height: 20, fontSize: 11, fontWeight: 700, bgcolor: t.chipBg, color: t.chipText, maxWidth: "100%" }}
+                sx={{ height: { xs: 18, sm: 20 }, fontSize: { xs: 10, sm: 11 }, fontWeight: 700, bgcolor: t.chipBg, color: t.chipText, maxWidth: "100%" }}
               />
             </Stack>
             <Typography
-              sx={{ fontSize: { xs: 12, sm: 12.5 }, color: c.muted, lineHeight: 1.5, overflowWrap: "anywhere", mt: 0.5 }}
+              sx={{ fontSize: { xs: 11, sm: 12, md: 12.5 }, color: c.muted, lineHeight: 1.5, overflowWrap: "anywhere", mt: 0.5 }}
             >
               {match.details}
             </Typography>
             <Typography
-              sx={{ fontSize: { xs: 12, sm: 12.5 }, color: c.text, lineHeight: 1.5, overflowWrap: "anywhere", mt: 0.5 }}
+              sx={{ fontSize: { xs: 11, sm: 12, md: 12.5 }, color: c.text, lineHeight: 1.5, overflowWrap: "anywhere", mt: 0.5 }}
             >
               {match.note}
             </Typography>
@@ -246,9 +244,9 @@ const Notice = ({ bg, color, children }) => (
       bgcolor: bg,
       color,
       borderRadius: 2,
-      px: { xs: 1.75, sm: 2 },
-      py: 1.5,
-      fontSize: { xs: 12.5, sm: 13 },
+      px: { xs: 1.25, sm: 1.75, md: 2 },
+      py: { xs: 1.25, sm: 1.5 },
+      fontSize: { xs: 11.5, sm: 12.5, md: 13 },
       lineHeight: 1.6,
       overflowWrap: "anywhere",
     }}
@@ -375,7 +373,6 @@ export default function TripMatches() {
     },
   ].filter((g) => g.matches.length > 0);
 
-
   const route = trip?.flights?.length > 0
     ? [trip.flights[0].fromCode, ...trip.flights.map(f => f.toCode)].join(" → ")
     : "";
@@ -393,14 +390,14 @@ export default function TripMatches() {
           width: "100%",
           boxSizing: "border-box",
           overflowX: "hidden",
-          pt: { xs: 2, sm: 2.5, md: 4 },
+          pt: { xs: 1.5, sm: 2.5, md: 4 },
           pb: {
-            xs: "calc(24px + env(safe-area-inset-bottom, 0px))",
-            sm: "calc(24px + env(safe-area-inset-bottom, 0px))",
+            xs: "calc(16px + env(safe-area-inset-bottom, 0px))",
+            sm: "calc(20px + env(safe-area-inset-bottom, 0px))",
             md: 6,
           },
-          pl: { xs: "max(16px, env(safe-area-inset-left, 0px))", sm: 2.5, md: 4 },
-          pr: { xs: "max(16px, env(safe-area-inset-right, 0px))", sm: 2.5, md: 4 },
+          pl: { xs: "max(12px, env(safe-area-inset-left, 0px))", sm: 2.5, md: 4 },
+          pr: { xs: "max(12px, env(safe-area-inset-right, 0px))", sm: 2.5, md: 4 },
         }}
       >
         <Box sx={{ width: "100%", maxWidth: { xs: "100%", sm: 720, md: 900 }, mx: "auto" }}>
@@ -413,9 +410,9 @@ export default function TripMatches() {
             sx={{
               color: c.rust,
               fontWeight: 700,
-              fontSize: 14,
-              mb: 1,
-              minHeight: 44,
+              fontSize: { xs: 12.5, sm: 13.5, md: 14 },
+              mb: { xs: 0.5, sm: 1 },
+              minHeight: { xs: 40, sm: 44 },
               display: "inline-flex",
               alignItems: "center",
               textAlign: "left",
@@ -425,18 +422,18 @@ export default function TripMatches() {
           </Link>
 
           {loading ? (
-            <Box display="flex" justifyContent="center" py={{ xs: 6, sm: 8 }}>
-              <CircularProgress sx={{ color: c.rust }} />
+            <Box display="flex" justifyContent="center" py={{ xs: 5, sm: 6, md: 8 }}>
+              <CircularProgress size={28} sx={{ color: c.rust }} />
             </Box>
           ) : error ? (
-            <Alert severity="error" sx={{ mt: 2, fontSize: { xs: 13, sm: 14 }, overflowWrap: "anywhere" }}>{error}</Alert>
+            <Alert severity="error" sx={{ mt: 2, fontSize: { xs: 12, sm: 13, md: 14 }, overflowWrap: "anywhere" }}>{error}</Alert>
           ) : (
             <>
               <Typography
                 component="h1"
                 sx={{
                   fontWeight: 800,
-                  fontSize: { xs: 20, sm: 24, md: 26 },
+                  fontSize: { xs: 18, sm: 22, md: 26 },
                   color: c.navy,
                   lineHeight: 1.25,
                   overflowWrap: "anywhere",
@@ -444,13 +441,13 @@ export default function TripMatches() {
               >
                 Matches for {trip?.relationship ? `${trip.relationship}'s trip` : "your trip"}
               </Typography>
-              <Typography sx={{ fontSize: { xs: 13, sm: 14 }, color: c.muted, overflowWrap: "anywhere", mt: 0.5, mb: 2 }}>
+              <Typography sx={{ fontSize: { xs: 11.5, sm: 13, md: 14 }, color: c.muted, overflowWrap: "anywhere", mt: 0.5, mb: { xs: 1.5, sm: 2 } }}>
                 {flightNos} · {route} · {dateStr}
               </Typography>
 
               {groups.length === 0 ? (
-                <Box sx={{ mt: { xs: 3, sm: 4 }, p: { xs: 3, sm: 4 }, textAlign: "center", bgcolor: "#fff", borderRadius: 3, border: `1px dashed ${c.border}` }}>
-                  <Typography sx={{ color: c.muted, fontSize: { xs: 14, sm: 15 } }}>
+                <Box sx={{ mt: { xs: 2.5, sm: 3, md: 4 }, p: { xs: 2.25, sm: 3, md: 4 }, textAlign: "center", bgcolor: "#fff", borderRadius: 3, border: `1px dashed ${c.border}` }}>
+                  <Typography sx={{ color: c.muted, fontSize: { xs: 12.5, sm: 14, md: 15 }, lineHeight: 1.5 }}>
                     No matches found yet. We will text you when a member posts the same flight.
                   </Typography>
                 </Box>
@@ -458,7 +455,7 @@ export default function TripMatches() {
                 groups.map((g) => (
                   <Box key={g.id}>
                     <SectionLabel>{g.title}</SectionLabel>
-                    <Stack spacing={1.5}>
+                    <Stack spacing={{ xs: 1.25, sm: 1.5 }}>
                       {g.matches.map((m) => (
                         <MatchCard
                           key={m.id}
@@ -477,7 +474,7 @@ export default function TripMatches() {
                 ))
               )}
 
-              <Stack spacing={1.5} sx={{ mt: 3, mb: 2.5 }}>
+              <Stack spacing={{ xs: 1.25, sm: 1.5 }} sx={{ mt: { xs: 2.5, sm: 3 }, mb: { xs: 2, sm: 2.5 } }}>
                 <Notice bg={c.noteBg} color={c.text}>
                   <b>Not matched yet?</b> We text you when a member posts the same flight. Phase 2 adds Tier 3: overlapping layover in the same transit airport.
                 </Notice>
