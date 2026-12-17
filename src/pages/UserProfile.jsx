@@ -272,13 +272,30 @@ function PostDetailDialog({
               },
               bgcolor: C.tint,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
               p: 3,
               boxSizing: "border-box",
+              gap: 1,
             }}
           >
+            {/* Title */}
+            <Typography
+              sx={{
+                width: "100%",
+                color: C.body,
+                fontSize: "1rem",
+                fontWeight: 700,
+                textAlign: "center",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {post?.title || "Community post"}
+            </Typography>
+
+            {/* Description */}
             <Typography
               sx={{
                 width: "100%",
@@ -286,18 +303,20 @@ function PostDetailDialog({
                 fontSize: "0.95rem",
                 lineHeight: 1.6,
                 fontWeight: 500,
-                overflowWrap: "anywhere",
                 textAlign: "center",
+                overflowWrap: "anywhere",
                 display: "-webkit-box",
                 WebkitLineClamp: 5,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }}
             >
-              {post.description || "Community post"}
+              {post?.description || "Community post"}
             </Typography>
           </Box>
         )}
+
+        {console.log(post, 'post')}
 
         <Box
           sx={{
@@ -485,6 +504,9 @@ const UserProfile = () => {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
 
+  const [reports, setReports] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(true);
+  const [reportsError, setReportsError] = useState("");
   const [reviews, setReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewsError, setReviewsError] = useState("");
@@ -623,6 +645,71 @@ const UserProfile = () => {
   }, [userId, authConfig]);
 
   useEffect(() => { loadReviews(); }, [loadReviews]);
+
+  /* ---------- reports received ---------- */
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const controller = new AbortController();
+
+    const loadReports = async () => {
+      setReportsLoading(true);
+      setReportsError("");
+
+      try {
+        const res = await axios.get(`${Api}/reports/me`, {
+          ...authConfig(),
+          signal: controller.signal,
+        });
+
+        const body = res.data;
+
+        const list = Array.isArray(body?.data)
+          ? body.data
+          : Array.isArray(body?.data?.reports)
+            ? body.data.reports
+            : Array.isArray(body?.reports)
+              ? body.reports
+              : Array.isArray(body)
+                ? body
+                : null;
+
+        if (!list) {
+          throw new Error("Invalid reports response");
+        }
+
+        if (!controller.signal.aborted) {
+          setReports(list);
+        }
+
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        console.error("Report API error:", {
+          status: error.response?.status,
+          response: error.response?.data,
+          message: error.message,
+        });
+
+        setReportsError(
+          error.response?.data?.message ||
+          error.message ||
+          "Could not load reports"
+        );
+
+      } finally {
+        if (!controller.signal.aborted) {
+          setReportsLoading(false);
+        }
+      }
+    };
+
+    loadReports();
+
+    return () => controller.abort();
+
+  }, [userId, authConfig]);
 
   /* ---------- posts (own posts) ---------- */
   const loadPosts = useCallback(async (page = 1) => {
@@ -778,7 +865,8 @@ const UserProfile = () => {
   const inviterName = inviter ? displayNameOf(inviter) : (profile?.referredBy ? "Details unavailable" : "Not recorded");
   const phoneVerified = Boolean(profile?.isPhoneVerified ?? profile?.phoneVerified ?? profile?.isVerified);
   const admin = ["admin", "superadmin", "super_admin"].includes(String(profile?.role || "").toLowerCase());
-  const reportsCount = Number(profile?.reportsAgainstCount ?? profile?.reportCount ?? 0) || 0;
+  const reportsCount = reports.length;
+  const reportsDisplay = reportsLoading || reportsError ? "—" : reportsCount;
   const foundingMember = Boolean(profile?.isFoundingMember);
 
   const ridesGiven = offeredRides.length;
@@ -945,6 +1033,31 @@ const UserProfile = () => {
     </Surface>
   );
 
+  const renderReports = () => (
+    <Surface sx={{ p: { xs: 2.5, sm: 4 } }}>
+      <SectionTitle title="Reports received" count={reportsDisplay} />
+      <Typography sx={{ color: C.muted, fontSize: "0.85rem", mb: 2 }}>
+        Reports are allegations, not confirmed violations. Reporter identities are private.
+      </Typography>
+      {reportsLoading ? <Skeleton variant="rounded" height={80} /> : reportsError ? (
+        <Alert severity="warning">{reportsError}</Alert>
+      ) : !reports.length ? (
+        <EmptyState title="No reports received" />
+      ) : reports.map((report, index) => (
+        <Box key={report._id}>
+          <Stack direction="row" sx={{ py: 2, gap: 1.5, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 650, color: C.ink }}>{report.reason}</Typography>
+              <Typography sx={{ color: C.muted, fontSize: "0.8rem" }}>{new Date(report.createdAt).toLocaleDateString()}</Typography>
+            </Box>
+            <Chip size="small" label={({ PENDING: "Pending review", REVIEWED: "Reviewed", RESOLVED: "Resolved", DISMISSED: "Dismissed" })[report.status] || report.status} />
+          </Stack>
+          {index < reports.length - 1 && <Divider sx={{ borderColor: C.line }} />}
+        </Box>
+      ))}
+    </Surface>
+  );
+
   const renderRides = () => (
     <Surface sx={{ p: { xs: 2.5, sm: 4 } }}>
       <SectionTitle title="Completed rides" count={completedRideItems.length} />
@@ -1042,13 +1155,31 @@ const UserProfile = () => {
                       aspectRatio: "1 / 1",
                       bgcolor: C.tint,
                       display: "flex",
+                      flexDirection: "column",
                       alignItems: "center",
                       justifyContent: "center",
                       textAlign: "center",
                       p: 2,
                       boxSizing: "border-box",
+                      gap: 0.8,
                     }}
                   >
+                    {/* Title */}
+                    <Typography
+                      sx={{
+                        width: "100%",
+                        color: C.body,
+                        fontSize: "0.95rem",
+                        fontWeight: 700,
+                        lineHeight: 1.5,
+                        overflowWrap: "anywhere",
+                        textAlign: "center",
+                      }}
+                    >
+                      {post?.title || "Community post"}
+                    </Typography>
+
+                    {/* Description */}
                     <Typography
                       sx={{
                         width: "100%",
@@ -1063,7 +1194,7 @@ const UserProfile = () => {
                         overflow: "hidden",
                       }}
                     >
-                      {post.description || "Community post"}
+                      {post?.description || "Community post"}
                     </Typography>
                   </Box>
                 )}
@@ -1184,6 +1315,7 @@ const UserProfile = () => {
     `Rides${completedRideItems.length ? ` (${completedRideItems.length})` : ""}`,
     `Posts${totalPosts ? ` (${totalPosts})` : ""}`,
     `Saved${savedPost.length ? ` (${savedPost.length})` : ""}`,
+    `Reports (${reportsDisplay})`,
   ];
 
   return (
@@ -1333,6 +1465,7 @@ const UserProfile = () => {
                 {tab === 2 && renderRides()}
                 {tab === 3 && renderPosts()}
                 {tab === 4 && renderSaved()}
+                {tab === 5 && renderReports()}
               </Box>
 
               <Box sx={{ order: { xs: 1, md: 2 }, position: { md: "sticky" }, top: { md: 88 } }}>
@@ -1341,7 +1474,8 @@ const UserProfile = () => {
                   <Stack divider={<Divider sx={{ borderColor: C.line }} />}>
                     <Fact label="Invited by" value={inviterName === "Admin A" ? "Admin" : inviterName} />
                     <Fact label="Vouched for" value={`${referralCounts.total} ${referralCounts.total === 1 ? "member" : "members"}`} />
-                    <Fact label="Reports against" value={reportsCount} />
+                    <Fact label="Reports received" value={reportsDisplay} />
+                    <Button onClick={() => setTab(5)} sx={{ textTransform: "none", color: C.saffron }}>View reports</Button>
                     {/*<Fact label="Languages" value={referredByLanguage} /> */}
                   </Stack>
                   <Box sx={{ mt: 2.5, p: 2, bgcolor: C.canvas, borderRadius: RADIUS.control }}>

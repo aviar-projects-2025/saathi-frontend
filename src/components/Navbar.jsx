@@ -139,12 +139,12 @@ const TopNav = ({ onMenuClick }) => {
     {
       label: "Profile",
       icon: <AccountCircleIcon />,
-      link: "/user-profile",
+      link: "/profile",
     },
     {
       label: "Settings",
       icon: <SettingsOutlinedIcon />,
-      link: "/myprofile",
+      link: "/settings",
     },
     {
       label: "Log out",

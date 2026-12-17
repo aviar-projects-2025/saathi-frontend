@@ -1,246 +1,85 @@
-import React, {
-  createContext, useContext, useEffect, useState, useRef, useCallback,
-} from "react";
-import axios from "axios";
-import Api from "../Api";
-import RideRatingReportModal from "../pages/RideRatingReportModal";
-import { useUser } from "./userConetext";
-import socket from "../socket";
-
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
+import axios from 'axios';
+import Api from '../Api';
+import RideRatingReportModal from '../pages/RideRatingReportModal';
+import { useUser } from './userConetext';
+import socket from '../socket';
 const RatingContext = createContext();
 export const useRating = () => useContext(RatingContext);
-
-const DISMISS_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
-
-const readRated = (userId) => {
-  try { return new Set(JSON.parse(localStorage.getItem(`ratedRides_${userId}`) || "[]")); }
-  catch { return new Set(); }
-};
-const readDismissed = (userId) => {
-  try { return JSON.parse(localStorage.getItem(`dismissedRides_${userId}`) || "{}"); }
-  catch { return {}; }
-};
-
-export const RatingProvider = ({ children }) => {
-  const { currentUser } = useUser();
-  const currentUserId = currentUser?.id || currentUser?._id;
-
-  const [ratingModalOpen, setRatingModalOpen] = useState(false);
-  const [ratingRide, setRatingRide] = useState(null);
-  const [ratingTargetUser, setRatingTargetUser] = useState(null);
-
-  const checkingRef = useRef(false);
-
-  // ───────────────────────────────────────────────────────────
-  // Persist rated rides
-  // ───────────────────────────────────────────────────────────
-  const markRated = useCallback((rideId) => {
-    if (!rideId || !currentUserId) return;
-    const key = `ratedRides_${currentUserId}`;
-    try {
-      const existing = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
-      existing.add(rideId);
-      localStorage.setItem(key, JSON.stringify([...existing]));
-    } catch { }
-  }, [currentUserId]);
-
-  // ───────────────────────────────────────────────────────────
-  // Persist dismissals (3 days)
-  // ───────────────────────────────────────────────────────────
-  const markDismissed = useCallback((rideId) => {
-    if (!rideId || !currentUserId) return;
-    const key = `dismissedRides_${currentUserId}`;
-    try {
-      const existing = JSON.parse(localStorage.getItem(key) || "{}");
-      existing[rideId] = Date.now();
-      localStorage.setItem(key, JSON.stringify(existing));
-    } catch { }
-  }, [currentUserId]);
-
-  // ───────────────────────────────────────────────────────────
-  // Core check — runs on mount and socket events
-  // ───────────────────────────────────────────────────────────
-  const checkForUnratedRides = useCallback(async () => {
-    if (!currentUserId) return;
-    if (checkingRef.current) return;
-    if (ratingModalOpen) return;
-
-    const promptedKey = `ratingPrompted_${currentUserId}`;
-    if (sessionStorage.getItem(promptedKey) === "1") return;
-
-    checkingRef.current = true;
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) return;
-
-      const res = await axios.get(
-        `${Api}/rides/get?type=my&category=history&limit=10`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      const rides = res.data?.data || [];
-      const now = Date.now();
-      const rated = readRated(currentUserId);
-      const dismissed = readDismissed(currentUserId);
-
-      // Find an unrated, un-dismissed, completed ride that has a valid counterparty
-      let picked = null;
-      let pickedTargetUser = null;
-
-      for (const ride of rides) {
-        if (ride.travelStatus !== "Completed") continue;
-        if (ride.hasRated) continue;
-        if (rated.has(ride._id)) continue;
-        const dismissedAt = dismissed[ride._id];
-        if (dismissedAt && now - dismissedAt < DISMISS_MS) continue;
-
-        // Resolve the "other side" (counterparty) of this ride
-        const ownerId = String(ride?.createdBy?._id || ride?.createdBy || "");
-        const driverId = String(ride?.actualDriver?._id || ride?.actualDriver || "");
-        const selfId = String(currentUserId);
-
-        const isOwner = ownerId === selfId;
-        const isDriver = driverId === selfId;
-        const isOfferRide = ride?.kind === "offer";
-
-        let candidate = null;
-
-        if (isDriver && !isOwner) {
-          // Role C: I was the helper on someone else's request → rate the requester
-          candidate = ride.createdBy;
-        } else if (isOwner && driverId && !isDriver) {
-          // Role B: I created a request and a helper confirmed → rate the helper
-          candidate = ride.actualDriver;
-        } else if (isOwner && isOfferRide) {
-          // Role A: I created an OFFER ride → rate the first accepted passenger
-          try {
-            const bookingRes = await axios.get(
-              `${Api}/bookride/${currentUserId}?type=received`,
-              { headers: { Authorization: `Bearer ${token}` } }
-            );
-            const bookings = bookingRes.data?.data || [];
-            const accepted = bookings.find(
-              (r) =>
-                String(r.rideId?._id || r.rideId) === String(ride._id) &&
-                String(r.status || "").toUpperCase() === "ACCEPTED"
-            );
-            if (accepted?.requestedBy) candidate = accepted.requestedBy;
-          } catch (e) {
-            console.warn("[RATING] received bookings fetch failed", e.message);
-          }
-        } else if (!isOwner && !isDriver && isOfferRide) {
-          // Role D: I'm a passenger on someone else's offer ride → rate the driver
-          candidate = ride.createdBy;
+const DISMISS_MS = 60 * 60 * 1000;
+const keyOf = (ride, user) => `${ride?._id}:${user?._id || user?.id}`;
+export function RatingProvider({ children }) {
+    const { currentUser } = useUser();
+    const userId = String(currentUser?.id || currentUser?._id || '');
+    const [task, setTask] = useState(null);
+    const active = useRef(null), checking = useRef(false), generation = useRef(0), finished = useRef(new Set());
+    const check = useCallback(async () => {
+        if (!userId || checking.current || active.current)
+            return;
+        const token = localStorage.getItem('token');
+        if (!token)
+            return;
+        const gen = generation.current;
+        checking.current = true;
+        try {
+            const res = await axios.get(`${Api}/reviews/pending`, { headers: { Authorization: `Bearer ${token}` } });
+            if (gen !== generation.current || active.current)
+                return;
+            let dismissed = {};
+            try {
+                dismissed = JSON.parse(localStorage.getItem(`dismissedRatingPairs_${userId}`) || '{}') || {};
+            }
+            catch { }
+            const next = (Array.isArray(res.data?.data) ? res.data.data : []).find(t => { const k = keyOf(t.ride, t.targetUser); return !finished.current.has(k) && !(Date.now() - Number(dismissed[k]) < DISMISS_MS); });
+            if (next) {
+                active.current = next;
+                setTask(next);
+            }
         }
-
-        // Guard: skip if no candidate resolvable — DO NOT dismiss,
-        // a later check may resolve it (e.g. accepted booking added, actualDriver populated)
-        const candidateId = String(candidate?._id || candidate?.id || "");
-        if (!candidate || !candidateId) {
-          continue;
+        catch (e) {
+            if (e.response?.status !== 401)
+                console.error('[RATING]', e.message);
         }
-        if (candidateId === selfId) {
-          // Genuine self-reference — dismiss so we don't loop
-          markDismissed(ride._id);
-          continue;
+        finally {
+            if (gen === generation.current)
+                checking.current = false;
         }
-
-        picked = ride;
-        pickedTargetUser = candidate;
-        break;
-      }
-
-      if (!picked) return;
-
-      sessionStorage.setItem(promptedKey, "1");
-      setRatingRide(picked);
-      setRatingTargetUser(pickedTargetUser);
-      setRatingModalOpen(true);
-    } catch (err) {
-      if (err?.response?.status !== 401) {
-        console.error("[GLOBAL RATING] check failed", err?.message);
-      }
-    } finally {
-      checkingRef.current = false;
-    }
-  }, [currentUserId, ratingModalOpen, markDismissed]);
-
-  // ───────────────────────────────────────────────────────────
-  // Close handlers — clear the session flag on every exit path
-  // ───────────────────────────────────────────────────────────
-  const handleRatingSuccess = useCallback((rideId) => {
-    markRated(rideId);
-    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
-    setRatingModalOpen(false);
-    setRatingRide(null);
-    setRatingTargetUser(null);
-  }, [markRated, currentUserId]);
-
-  const handleLater = useCallback((rideId) => {
-    if (rideId) markDismissed(rideId);
-    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
-    setRatingModalOpen(false);
-    setRatingRide(null);
-    setRatingTargetUser(null);
-  }, [markDismissed, currentUserId]);
-
-  const handleModalClose = useCallback(() => {
-    const rideId = ratingRide?._id;
-    if (rideId) {
-      const rated = currentUserId ? readRated(currentUserId) : new Set();
-      if (!rated.has(rideId)) {
-        markDismissed(rideId);
-      }
-    }
-    try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
-    setRatingModalOpen(false);
-    setRatingRide(null);
-    setRatingTargetUser(null);
-  }, [ratingRide, currentUserId, markDismissed]);
-
-  // ───────────────────────────────────────────────────────────
-  // Effects
-  // ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!currentUserId) return;
-    const t = setTimeout(checkForUnratedRides, 1500);
-    return () => clearTimeout(t);
-  }, [currentUserId, checkForUnratedRides]);
-
-  useEffect(() => {
-    if (!currentUserId) return;
-
-    const trigger = () => {
-      try { sessionStorage.removeItem(`ratingPrompted_${currentUserId}`); } catch { }
-      checkForUnratedRides();
-    };
-
-    socket.on("ride_completed", trigger);
-    const onNotification = (payload) => {
-      const t = payload?.type;
-      if (t === "ride_completed" || t === "ride_status") trigger();
-    };
-    socket.on("notification", onNotification);
-    window.addEventListener("rideDataChanged", trigger);
-
-    return () => {
-      socket.off("ride_completed", trigger);
-      socket.off("notification", onNotification);
-      window.removeEventListener("rideDataChanged", trigger);
-    };
-  }, [currentUserId, checkForUnratedRides]);
-
-  return (
-    <RatingContext.Provider value={{ triggerRatingCheck: checkForUnratedRides }}>
-      {children}
-      <RideRatingReportModal
-        open={ratingModalOpen}
-        onClose={handleModalClose}
-        ride={ratingRide}
-        targetUser={ratingTargetUser}
-        onSuccess={handleRatingSuccess}
-        onLater={handleLater}
-      />
-    </RatingContext.Provider>
-  );
-};
+    }, [userId]);
+    useEffect(() => { generation.current++; checking.current = false; active.current = null; finished.current = new Set(); setTask(null); return () => { generation.current++; }; }, [userId]);
+    useEffect(() => { const t = setTimeout(check, 1500); return () => clearTimeout(t); }, [check, task]);
+    useEffect(() => {
+        if (!userId)
+            return;
+        const notify = p => {
+            if (['ride_completed', 'ride_status'].includes(p?.type))
+                check();
+        };
+        socket.on('ride_completed', check);
+        socket.on('notification', notify);
+        window.addEventListener('rideDataChanged', check);
+        const timer = setInterval(check, 60000);
+        return () => { socket.off('ride_completed', check); socket.off('notification', notify); window.removeEventListener('rideDataChanged', check); clearInterval(timer); };
+    }, [check, userId]);
+    const finish = useCallback((dismiss) => {
+        const current = active.current;
+        if (!current)
+            return;
+        const k = keyOf(current.ride, current.targetUser);
+        if (dismiss) {
+            try {
+                const storageKey = `dismissedRatingPairs_${userId}`;
+                const old = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+                old[k] = Date.now();
+                localStorage.setItem(storageKey, JSON.stringify(old));
+            }
+            catch {
+                finished.current.add(k);
+            }
+        }
+        else
+            finished.current.add(k);
+        active.current = null;
+        setTask(null);
+    }, [userId]);
+    return <RatingContext.Provider value={{ triggerRatingCheck: check }}>{children}{task && <RideRatingReportModal key={`${userId}:${keyOf(task.ride, task.targetUser)}`} open={true} ride={task.ride} targetUser={task.targetUser} onSuccess={() => finish(false)} onLater={() => finish(true)} onClose={() => finish(true)}/>}</RatingContext.Provider>;
+}

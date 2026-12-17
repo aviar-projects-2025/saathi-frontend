@@ -103,7 +103,7 @@ export default function PeopleNearYou() {
   // ---------------------------------------------------------
 
   const handleViewProfile = (person) => {
-    navigate(`/user-profile/${person._id}`);
+    navigate(`/profile/${person._id}`);
   };
 
   // ---------------------------------------------------------

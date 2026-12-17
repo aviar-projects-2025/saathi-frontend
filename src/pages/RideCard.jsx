@@ -273,7 +273,7 @@ export default function RideCard({ ride }) {
           minHeight: isTab ? "42px" : "52px",
           margin: "0 auto",
         },
-      });
+      }, TOASTS);
 
       setOpenRequestModal(false);
       resetRequestData();

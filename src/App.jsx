@@ -104,14 +104,14 @@ function App() {
               <Route path="/home" element={<Home />} />
               <Route path="/find-ride" element={<FindRides />} />
               <Route path="/offer-ride" element={<OfferRide />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/myprofile" element={<Myprofile />} />
+              {/* <Route path="/profile" element={<Profile />} /> */}
+              <Route path="/settings" element={<Myprofile />} />
               <Route path="/myride" element={<MyRides />} />
               <Route path="/travelBuddy" element={<TravelBuddy />} />
               <Route path="/post-trip" element={<PostTrip />} />
               <Route path="/trip-matches" element={<TripMatches />} />
               <Route path="/trip-matches/:id" element={<InfoTripMatches />} />
-              <Route path="/user-profile" element={<UserProfile />} />
+              <Route path="/profile" element={<UserProfile />} />
               <Route path="/discover" element={<Discover />} />
               <Route path="/request-ride" element={<RequestRide2 />} />
               <Route path="/notifications" element={<Notifications />} />

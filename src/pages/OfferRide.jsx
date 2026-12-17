@@ -46,6 +46,7 @@ import { useUser } from "../context/userConetext";
 import { formatDate } from "../utils/formatDate";
 import { DatePicker, TimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import ProtectedAvatar from "../components/ProtectedAvatar";
 
 /* ═══════════════════════════════════════════════════════
    THEME
@@ -412,6 +413,20 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   const inputSize = isMobile ? "small" : "medium";
   const isEditMode = Boolean(ride);
   const currentUser = useUser();
+
+  const getAuthConfig = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      throw new Error("Please log in to continue");
+    }
+
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  };
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const { refreshRides } = useRide();
@@ -863,16 +878,32 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
     try {
       setSaving(true);
       setServerError("");
-      const res = await axios.patch(`${Api}/rides/edit/${ride._id || ride.id}`, buildOfferPayload());
-      const updated = res.data?.data || { ...ride, ...buildOfferPayload() };
+
+      const res = await axios.patch(
+        `${Api}/rides/edit/${ride._id || ride.id}`,
+        buildOfferPayload(),
+        getAuthConfig()
+      );
+
+      const updated = res.data?.data || {
+        ...ride,
+        ...buildOfferPayload(),
+      };
+
       toast.success("Ride updated", TOASTS);
       refreshRides();
       onSave?.(updated);
       setSubmitted(true);
+
       setTimeout(() => onClose?.(), 1200);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to update ride");
-      toast.error(err.response?.data?.message || "Failed to update ride", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update ride";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
@@ -880,22 +911,43 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
   const createRequest = async () => {
     if (!validateRequest()) return;
+
     try {
       setSaving(true);
       setServerError("");
-      await axios.post(`${Api}/rides/`, buildRequestPayload());
+
+      await axios.post(
+        `${Api}/rides/`,
+        buildRequestPayload(),
+        getAuthConfig()
+      );
+
       toast.success(
         "Request posted. Drivers going your way will see it and can offer a seat.",
         TOASTS
       );
+
       setSubmitted(true);
+
       setTimeout(() => {
         if (onClose) onClose();
-        navigate("/myride", { state: { tab: 2, refresh: true, refreshKey: Date.now() } });
+
+        navigate("/myride", {
+          state: {
+            tab: 2,
+            refresh: true,
+            refreshKey: Date.now(),
+          },
+        });
       }, 1400);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to post request");
-      toast.error(err.response?.data?.message || "Failed to post request", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to post request";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
@@ -903,19 +955,36 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
   const updateRequestRide = async () => {
     if (!validateRequest()) return;
+
     try {
       setSaving(true);
       setServerError("");
-      const res = await axios.patch(`${Api}/rides/edit/${ride._id || ride.id}`, buildRequestPayload());
-      const updated = res.data?.data || { ...ride, ...buildRequestPayload() };
+
+      const res = await axios.patch(
+        `${Api}/rides/edit/${ride._id || ride.id}`,
+        buildRequestPayload(),
+        getAuthConfig()
+      );
+
+      const updated = res.data?.data || {
+        ...ride,
+        ...buildRequestPayload(),
+      };
+
       toast.success("Request updated", TOASTS);
       refreshRides();
       onSave?.(updated);
       setSubmitted(true);
+
       setTimeout(() => onClose?.(), 1200);
     } catch (err) {
-      setServerError(err.response?.data?.message || "Failed to update request");
-      toast.error(err.response?.data?.message || "Failed to update request", TOASTS);
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update request";
+
+      setServerError(message);
+      toast.error(message, TOASTS);
     } finally {
       setSaving(false);
     }
@@ -1008,24 +1077,51 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   // 1. PROFANITY FILTER
   // ====================
 
-  const sanitizeProfanity = (value) => {
-    if (!value) return "";
+  
+const sanitizeProfanity = (value = "") => {
+  if (!value) return "";
 
-    let sanitized = value;
+  let sanitized = value;
 
-    BAD_WORDS.forEach((word) => {
-      if (!word.trim()) return;
+  // Normalize bad words for comparison
+  const normalizedBadWords = new Set(
+    BAD_WORDS.map((word) =>
+      normalizeProfanityText(word)
+    )
+  );
 
-      const regex = new RegExp(
-        `\\b${escapeRegex(word)}\\b`,
-        "gi"
-      );
+  // Check only completed words (space or punctuation).
+  // Do not check the word currently being typed.
+  sanitized = sanitized.replace(
+    /[a-zA-Z0-9@!|$]+/g,
+    (word, offset, fullText) => {
 
-      sanitized = sanitized.replace(regex, "");
-    });
+      const nextChar = fullText[offset + word.length];
 
-    return sanitized;
-  };
+      // If the word is at the end of input,
+      // allow the user to continue typing.
+      if (!nextChar) return word;
+
+      // Only validate when a word is completed
+      if (/[a-zA-Z0-9]/.test(nextChar)) {
+        return word;
+      }
+
+      const normalized =
+        normalizeProfanityText(word);
+
+      return normalizedBadWords.has(normalized)
+        ? ""
+        : word;
+    }
+  );
+
+  // Clean extra spaces
+  return sanitized
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+};
 
 
   // 2. EMAIL FILTER
@@ -1844,7 +1940,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
 
               <Paper variant="outlined" sx={{ p: { xs: 1.75, sm: 2.5 }, borderRadius: 2.5, borderColor: BORDER, bgcolor: CARD }}>
                 <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} alignItems="flex-start" sx={{ minWidth: 0 }}>
-                  <Avatar
+                  <ProtectedAvatar
                     src={currentUser?.currentUser?.profileImageUrl}
                     sx={{
                       width: { xs: 40, sm: 48 }, height: { xs: 40, sm: 48 },
@@ -1854,7 +1950,7 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
                     }}
                   >
                     {(user?.firstName?.[0] || "U") + (user?.lastName?.[0] || "").toUpperCase()}
-                  </Avatar>
+                  </ProtectedAvatar>
 
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontSize: { xs: 14.5, sm: 16 }, fontWeight: 700, lineHeight: 1.35, color: INK, overflowWrap: "anywhere", wordBreak: "break-word" }}>

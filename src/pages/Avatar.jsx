@@ -127,7 +127,6 @@ const ProfileModal = ({
     const user = useUser();
     const { openChatWith } = useChatModal();
 
-    console.log(selectedProfile, 'selectedProfile')
 
     const profileId = selectedProfile?._id || selectedProfile?.id;
 
@@ -202,7 +201,6 @@ const ProfileModal = ({
         ...(fullProfile || {}),
     };
 
-    console.log(fullProfile, 'fullProfile ')
 
     const fullName =
         `${p?.firstName || ""} ${p?.lastName || ""}`.trim() ||
@@ -217,8 +215,6 @@ const ProfileModal = ({
     const ratingValue = Number(
         p?.ratingAvg || p?.rating || 0
     );
-
-    console.log(p,'user')
 
     const rideCount = Number(
         p?.completedRideCount || 0
@@ -796,7 +792,7 @@ const ProfileModal = ({
                                     textAlign: "center",
                                 }}
                             >
-                                Rides Given
+                               Total Rides Given & Taken
                             </Typography>
                         </Stack>
                     </Box>
@@ -842,7 +838,6 @@ const ProfileModal = ({
                         Message Button
                     ───────────────────────── */}
 
-                    {console.log(p, 'p')}
                     {!isOwnProfile && profileId && (
                         <Button
                             variant="contained"

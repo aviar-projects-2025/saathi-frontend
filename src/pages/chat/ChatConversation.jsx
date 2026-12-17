@@ -75,8 +75,8 @@ export default function ChatConversation({ user, onBack, onClose }) {
     setChatId(null);
     setMessages([]);
     setChatError("");
-    setBlockedByMe(false);
-    setBlockedMe(false);
+    setBlockedByMe(Boolean(user.blockedByMe));
+    setBlockedMe(Boolean(user.blockedMe));
     activeChatIdRef.current = null;
     setLoadingMessages(true);
 
@@ -88,6 +88,8 @@ export default function ChatConversation({ user, onBack, onClose }) {
         if (cancelled) return;
         const chat = res.data?.data;
         if (!chat?._id) throw new Error("Could not open chat");
+        setBlockedByMe(Boolean(chat.blockedByMe));
+        setBlockedMe(Boolean(chat.blockedMe));
         setChatId(String(chat._id));
         activeChatIdRef.current = String(chat._id);
       } catch (err) {
@@ -197,17 +199,16 @@ export default function ChatConversation({ user, onBack, onClose }) {
     };
 
     const onBlocked = (payload) => {
-      const otherId = String(payload?.blockedId || payload?.unblockedBy);
-      if (String(user?._id) !== otherId) return;
-      if (payload?.blockedByMe) setBlockedByMe(true);
+      if (String(user?._id) !== String(payload?.blockedId)) return;
+      if (payload.blockedByMe) setBlockedByMe(true);
       else setBlockedMe(true);
+      clearChatUnread(user._id);
+      clearChatUnread(chatId);
     };
 
     const onUnblocked = (payload) => {
-      const otherId = String(payload?.unblockedId || payload?.unblockedBy);
-      if (String(user?._id) !== otherId) return;
-      setBlockedByMe(false);
-      setBlockedMe(false);
+      if (String(user?._id) === String(payload?.unblockedId)) setBlockedByMe(false);
+      if (String(user?._id) === String(payload?.unblockedBy)) setBlockedMe(false);
     };
 
     socket.on("chat:message", onIncoming);
@@ -228,7 +229,7 @@ export default function ChatConversation({ user, onBack, onClose }) {
   /* ─── Send ─── */
   const handleSend = async () => {
     const text = messageText.trim();
-    if (!text || !chatId || sending) return;
+    if (!text || !chatId || sending || blockedByMe || blockedMe) return;
 
     setSending(true);
     setChatError("");
@@ -307,6 +308,8 @@ export default function ChatConversation({ user, onBack, onClose }) {
         { headers: authHeaders() }
       );
       setBlockedByMe(true);
+      clearChatUnread(user._id);
+      if (chatId) clearChatUnread(chatId);
     } catch (err) {
       setChatError(err.response?.data?.message || "Failed to block user.");
     }

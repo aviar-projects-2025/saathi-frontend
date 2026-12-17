@@ -6,7 +6,6 @@ import Api from "../../Api";
 
 import ToastConfig from "../../components/ToastConfig";
 
-
 import {
   Alert,
   Box,
@@ -59,12 +58,12 @@ const theme = createTheme({
 });
 
 const BTN = {
-  height: { xs: 44, sm: 46 },
-  minHeight: { xs: 44, sm: 46 },
-  px: 2,
+  height: { xs: 40, sm: 44, md: 46 },
+  minHeight: { xs: 40, sm: 44, md: 46 },
+  px: { xs: 1.5, sm: 2 },
   py: 0,
   borderRadius: 2.5,
-  fontSize: { xs: 14, sm: 15 },
+  fontSize: { xs: 12.5, sm: 13.5, md: 15 },
   fontWeight: 700,
   lineHeight: 1.2,
   textAlign: "center",
@@ -82,14 +81,14 @@ const pageSx = {
   width: "100%",
   boxSizing: "border-box",
   overflowX: "hidden",
-  pt: { xs: 2, sm: 2.5, md: 4 },
+  pt: { xs: 1.5, sm: 2.5, md: 4 },
   pb: {
-    xs: "calc(24px + env(safe-area-inset-bottom, 0px))",
-    sm: "calc(24px + env(safe-area-inset-bottom, 0px))",
+    xs: "calc(16px + env(safe-area-inset-bottom, 0px))",
+    sm: "calc(20px + env(safe-area-inset-bottom, 0px))",
     md: 6,
   },
-  pl: { xs: "max(16px, env(safe-area-inset-left, 0px))", sm: 2.5, md: 4 },
-  pr: { xs: "max(16px, env(safe-area-inset-right, 0px))", sm: 2.5, md: 4 },
+  pl: { xs: "max(12px, env(safe-area-inset-left, 0px))", sm: 2.5, md: 4 },
+  pr: { xs: "max(12px, env(safe-area-inset-right, 0px))", sm: 2.5, md: 4 },
 };
 
 const ROLES = [
@@ -194,7 +193,16 @@ const hasErrors = (errs) =>
   Array.isArray(errs) ? errs.some((e) => Object.keys(e).length > 0) : Object.keys(errs).length > 0;
 
 const FieldLabel = ({ children, small }) => (
-  <Typography sx={{ fontWeight: 700, fontSize: small ? 12 : 13, color: "#111", mb: 0.75, lineHeight: 1.35, overflowWrap: "anywhere" }}>
+  <Typography
+    sx={{
+      fontWeight: 700,
+      fontSize: { xs: small ? 11 : 12, sm: small ? 12 : 13, md: small ? 12 : 13 },
+      color: "#111",
+      mb: 0.75,
+      lineHeight: 1.35,
+      overflowWrap: "anywhere",
+    }}
+  >
     {children}
   </Typography>
 );
@@ -226,6 +234,8 @@ const Field = ({ label, small, error, ...props }) => (
           "& fieldset": { borderColor: c.border },
           "&.Mui-focused fieldset": { borderColor: c.rust },
         },
+        "& .MuiInputBase-input": { fontSize: { xs: 16, sm: 14 } },
+        "& .MuiFormHelperText-root": { fontSize: { xs: 11, sm: 12 } },
       }}
     />
   </Box>
@@ -251,7 +261,7 @@ const SelectField = ({ label, options, error, ...props }) => (
 const MultiSelect = ({ label, options, value, onChange, error }) => (
   <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
     <FieldLabel>{label}</FieldLabel>
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: { xs: 0.75, sm: 1 }, mt: { xs: 0.75, sm: 1 } }}>
       {options.map((opt) => {
         const selected = value.includes(opt);
         return (
@@ -264,8 +274,8 @@ const MultiSelect = ({ label, options, value, onChange, error }) => (
               else onChange([...value, opt]);
             }}
             sx={{
-              height: { xs: 36, sm: 32 },
-              fontSize: { xs: 13.5, sm: 13 },
+              height: { xs: 32, sm: 34, md: 32 },
+              fontSize: { xs: 12.5, sm: 13, md: 13 },
               borderRadius: "20px",
               bgcolor: selected ? c.rust : "#fff",
               color: selected ? "#fff" : "#333",
@@ -277,18 +287,18 @@ const MultiSelect = ({ label, options, value, onChange, error }) => (
         );
       })}
     </Box>
-    {error && <Typography sx={{ fontSize: 12, color: c.errText, mt: 0.5 }}>{error}</Typography>}
+    {error && <Typography sx={{ fontSize: { xs: 11, sm: 12 }, color: c.errText, mt: 0.5 }}>{error}</Typography>}
   </Box>
 );
 
 const Row = ({ children }) => (
-  <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 2 }} sx={{ mb: 1.5, minWidth: 0 }}>
+  <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 1.5, md: 2 }} sx={{ mb: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
     {children}
   </Stack>
 );
 
 const SectionTitle = ({ children }) => (
-  <Typography sx={{ fontWeight: 800, fontSize: { xs: 15, sm: 16 }, color: c.navy, mb: 1.5, mt: 2 }}>{children}</Typography>
+  <Typography sx={{ fontWeight: 800, fontSize: { xs: 14, sm: 15, md: 16 }, color: c.navy, mb: { xs: 1, sm: 1.5 }, mt: { xs: 1.5, sm: 2 } }}>{children}</Typography>
 );
 
 const PrimaryButton = (props) => (
@@ -307,25 +317,25 @@ const PrimaryButton = (props) => (
 );
 
 const Header = ({ leftLabel, onLeft, step, totalSteps = 2 }) => (
-  <Box sx={{ mb: { xs: 2, sm: 3 }, width: "100%" }}>
+  <Box sx={{ mb: { xs: 1.5, sm: 2.5, md: 3 }, width: "100%" }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 1, width: "100%" }}>
-      <Typography sx={{ fontSize: { xs: 13, sm: 14 }, color: c.muted, textAlign: "left", flex: 1, minWidth: 0 }}>
+      <Typography sx={{ fontSize: { xs: 12, sm: 13, md: 14 }, color: c.muted, textAlign: "left", flex: 1, minWidth: 0 }}>
         Step {step} of {totalSteps}: {step === 1 ? "Flights" : "Traveller and review"}
       </Typography>
       <Button
         onClick={onLeft}
-        sx={{ p: 0, minWidth: 44, minHeight: 44, flexShrink: 0, color: c.rust, fontSize: 14, whiteSpace: "nowrap", "&:hover": { bgcolor: "transparent" } }}
+        sx={{ p: 0, minWidth: { xs: 40, sm: 44 }, minHeight: { xs: 40, sm: 44 }, flexShrink: 0, color: c.rust, fontSize: { xs: 12.5, sm: 14 }, whiteSpace: "nowrap", "&:hover": { bgcolor: "transparent" } }}
       >
         {leftLabel}
       </Button>
     </Stack>
-    <Stack direction="row" spacing={1} sx={{ width: "100%" }}>
+    <Stack direction="row" spacing={{ xs: 0.75, sm: 1 }} sx={{ width: "100%" }}>
       {Array.from({ length: totalSteps }).map((_, i) => (
         <Box
           key={i}
           sx={{
             flex: 1,
-            height: 5,
+            height: { xs: 4, sm: 5 },
             borderRadius: 3,
             bgcolor: i + 1 <= step ? c.rust : "#E8E3DA",
             transition: "background-color 0.3s ease",
@@ -338,9 +348,9 @@ const Header = ({ leftLabel, onLeft, step, totalSteps = 2 }) => (
 
 const pageTitleSx = {
   fontWeight: 800,
-  fontSize: { xs: 22, sm: 24, md: 26 },
+  fontSize: { xs: 19, sm: 22, md: 26 },
   color: c.navy,
-  mb: 2,
+  mb: { xs: 1.5, sm: 2 },
   lineHeight: 1.25,
 };
 
@@ -405,7 +415,7 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
       </Typography>
 
       {isEditMode && (
-        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 13, sm: 14 } }}>
+        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 12, sm: 13.5, md: 14 } }}>
           You can edit everything on this trip until someone matches with you.
           If you change the role or flight itinerary, any pending requests
           against this trip will be closed automatically and their senders
@@ -414,12 +424,12 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
       )}
 
       {isPrefilled && !isEditMode && (
-        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 13, sm: 14 } }}>
+        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 12, sm: 13.5, md: 14 } }}>
           You're requesting to join another trip. The flight details are fixed to match their itinerary. You can only add your traveler details.
         </Alert>
       )}
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1.5, mb: 3 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: { xs: 1, sm: 1.5 }, mb: { xs: 2, sm: 3 } }}>
         {ROLES.map(([val, text]) => {
           const on = form.role === val;
           return (
@@ -432,7 +442,8 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
               sx={{
                 ...BTN,
                 height: "auto",
-                py: 1,
+                py: { xs: 0.75, sm: 1 },
+                fontSize: { xs: 12.5, sm: 13.5, md: 14 },
                 bgcolor: on ? c.rust : "#fff",
                 color: on ? "#fff" : "#111",
                 border: `1px solid ${on ? c.rust : c.border}`,
@@ -447,7 +458,7 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
       </Box>
 
       {flights.map((f, i) => (
-        <Box key={i} sx={{ mb: 2.5 }}>
+        <Box key={i} sx={{ mb: { xs: 1.75, sm: 2.25, md: 2.5 } }}>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 2 }}>
             <SectionTitle>Flight segment {i + 1}</SectionTitle>
             {i > 0 && !flightsLocked && (
@@ -455,13 +466,13 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
                 aria-label={`Remove flight segment ${i + 1}`}
                 onClick={() => setForm((prev) => ({ ...prev, flights: prev.flights.filter((_, idx) => idx !== i) }))}
                 size="small"
-                sx={{ color: "#D32F2F", width: 40, height: 40, mt: 1 }}
+                sx={{ color: "#D32F2F", width: { xs: 36, sm: 40 }, height: { xs: 36, sm: 40 }, mt: 1 }}
               >
-                <CloseIcon fontSize="small" />
+                <CloseIcon sx={{ fontSize: { xs: 18, sm: 20 } }} />
               </IconButton>
             )}
           </Box>
-          <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, borderColor: c.border, opacity: flightsLocked ? 0.75 : 1 }}>
+          <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75, md: 2 }, borderRadius: 3, borderColor: c.border, opacity: flightsLocked ? 0.75 : 1 }}>
             <Row>
               <Field small label="Airline" disabled={flightsLocked} {...bind(i, "airline")} />
               <Field small label="Flight number" disabled={flightsLocked} {...bind(i, "flightNumber")} />
@@ -484,7 +495,7 @@ function StepFlights({ form, setForm, onNext, onCancel, isPrefilled, isEditMode 
           type="button"
           underline="none"
           onClick={addFlight}
-          sx={{ color: c.rust, fontWeight: 700, fontSize: 14, mb: 2, display: "flex", alignItems: "center", minHeight: 44, textAlign: "left" }}
+          sx={{ color: c.rust, fontWeight: 700, fontSize: { xs: 12.5, sm: 13.5, md: 14 }, mb: 2, display: "flex", alignItems: "center", minHeight: { xs: 40, sm: 44 }, textAlign: "left" }}
         >
           + Add another segment (up to {MAX_FLIGHTS})
         </Link>
@@ -531,7 +542,7 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
       </Typography>
 
       {isEditMode && (
-        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 13, sm: 14 } }}>
+        <Alert severity="info" sx={{ mb: 2, fontSize: { xs: 12, sm: 13.5, md: 14 } }}>
           Traveller preferences and languages are safe to edit — they do not
           affect any pending requests.
         </Alert>
@@ -555,7 +566,7 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
         </Row>
       )}
 
-      <Box sx={{ mb: 2 }}>
+      <Box sx={{ mb: { xs: 1.5, sm: 2 } }}>
         <MultiSelect
           label="Languages spoken"
           options={LANGUAGES}
@@ -564,7 +575,7 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
           error={err("languages")}
         />
       </Box>
-      <Box sx={{ mb: 2 }}>
+      <Box sx={{ mb: { xs: 1.5, sm: 2 } }}>
         <MultiSelect
           label={isCompanion ? "Help you can offer (optional)" : "Help needed (optional)"}
           options={HELP}
@@ -573,43 +584,43 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
         />
       </Box>
 
-      <Box sx={{ mt: 3, mb: 3 }}>
+      <Box sx={{ mt: { xs: 2, sm: 2.5, md: 3 }, mb: { xs: 2, sm: 2.5, md: 3 } }}>
         <FieldLabel>Who meets them in the US?</FieldLabel>
-        <Paper variant="outlined" sx={{ px: { xs: 1.5, sm: 2 }, py: 1, borderRadius: 3, borderColor: c.border }}>
+        <Paper variant="outlined" sx={{ px: { xs: 1.25, sm: 1.75, md: 2 }, py: 1, borderRadius: 3, borderColor: c.border }}>
           <RadioGroup value={form.pickup} onChange={(e) => setField("pickup")(e.target.value)}>
             <FormControlLabel
               value="family"
               control={<Radio sx={{ "&.Mui-checked": { color: c.rust } }} />}
-              label={<Typography sx={{ fontSize: 14, overflowWrap: "anywhere" }}>Family member picks up at {airportCode(lastFlight.to) || "US airport"}</Typography>}
-              sx={{ borderBottom: `1px solid ${c.border}`, m: 0, py: 0.5, minHeight: 44, alignItems: "center" }}
+              label={<Typography sx={{ fontSize: { xs: 12.5, sm: 13.5, md: 14 }, overflowWrap: "anywhere" }}>Family member picks up at {airportCode(lastFlight.to) || "US airport"}</Typography>}
+              sx={{ borderBottom: `1px solid ${c.border}`, m: 0, py: { xs: 0.5, sm: 0.75 }, minHeight: { xs: 40, sm: 44 }, alignItems: "center" }}
             />
             <FormControlLabel
               value="saathi"
               control={<Radio sx={{ "&.Mui-checked": { color: c.rust } }} />}
-              label={<Typography sx={{ fontSize: 14, overflowWrap: "anywhere" }}>Arrange pickup through Saathi</Typography>}
-              sx={{ m: 0, py: 0.5, minHeight: 44, alignItems: "center" }}
+              label={<Typography sx={{ fontSize: { xs: 12.5, sm: 13.5, md: 14 }, overflowWrap: "anywhere" }}>Arrange pickup through Saathi</Typography>}
+              sx={{ m: 0, py: { xs: 0.5, sm: 0.75 }, minHeight: { xs: 40, sm: 44 }, alignItems: "center" }}
             />
           </RadioGroup>
         </Paper>
       </Box>
 
-      <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, borderColor: c.border, mb: 3 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 1 }}>Review: what others see</Typography>
-        <Typography sx={{ fontSize: 13, color: c.muted, mb: 1, overflowWrap: "anywhere" }}>
+      <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75, md: 2 }, borderRadius: 3, borderColor: c.border, mb: { xs: 2, sm: 2.5, md: 3 } }}>
+        <Typography sx={{ fontWeight: 700, fontSize: { xs: 12, sm: 13 }, mb: 1 }}>Review: what others see</Typography>
+        <Typography sx={{ fontSize: { xs: 12, sm: 13 }, color: c.muted, mb: 1, overflowWrap: "anywhere" }}>
           {route} · {form.languages.join(", ")}
         </Typography>
         {!isCompanion && (
-          <Typography sx={{ fontSize: 13, color: c.muted, overflowWrap: "anywhere" }}>
+          <Typography sx={{ fontSize: { xs: 12, sm: 13 }, color: c.muted, overflowWrap: "anywhere" }}>
             Traveller {form.ageBand} · {form.relationship}
           </Typography>
         )}
-        <Typography sx={{ fontSize: 12, color: c.muted, mt: 1 }}>
+        <Typography sx={{ fontSize: { xs: 11, sm: 12 }, color: c.muted, mt: 1 }}>
           Never collected or shown: passport, booking reference (PNR), seat, exact home address.
         </Typography>
       </Paper>
 
       {requestMode && !isEditMode && (
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, mb: 3, borderRadius: 2.5, borderColor: c.border, bgcolor: "#fff" }}>
+        <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75, md: 2 }, mb: { xs: 2, sm: 2.5, md: 3 }, borderRadius: 2.5, borderColor: c.border, bgcolor: "#fff" }}>
           <FormControlLabel
             sx={{ alignItems: "flex-start", mx: 0 }}
             control={
@@ -620,15 +631,15 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
                 sx={{ p: 0.5, mr: 1, "&.Mui-checked": { color: c.rust } }}
               />
             }
-            label={<Typography sx={{ fontSize: 13, lineHeight: 1.55, fontWeight: 700 }}>If my offer is rejected, publish my submitted trip as a normal trip.</Typography>}
+            label={<Typography sx={{ fontSize: { xs: 12, sm: 13 }, lineHeight: 1.55, fontWeight: 700 }}>If my offer is rejected, publish my submitted trip as a normal trip.</Typography>}
           />
-          <Typography sx={{ fontSize: 12, color: c.muted, ml: 4, mt: 0.5 }}>
+          <Typography sx={{ fontSize: { xs: 11, sm: 12 }, color: c.muted, ml: { xs: 3.5, sm: 4 }, mt: 0.5 }}>
             If unchecked, your submitted trip stays private and is visible only to you and in the related request history.
           </Typography>
         </Paper>
       )}
 
-      <Box sx={{ mb: 4 }}>
+      <Box sx={{ mb: { xs: 3, sm: 3.5, md: 4 } }}>
         <FormControlLabel
           sx={{ alignItems: "flex-start", mx: 0 }}
           control={
@@ -640,12 +651,12 @@ function StepTraveller({ form, setForm, onBack, onSubmit, submitting, requestMod
             />
           }
           label={
-            <Typography sx={{ fontSize: 13, lineHeight: 1.55 }}>
+            <Typography sx={{ fontSize: { xs: 12, sm: 13 }, lineHeight: 1.55 }}>
               I understand companions are volunteers, not caregivers or escorts, and nobody should carry items for anyone. I will approve each companion myself and stay reachable during the trip.
             </Typography>
           }
         />
-        {err("agreed") && <Typography sx={{ fontSize: 12, color: c.errText, mt: 0.5 }}>{err("agreed")}</Typography>}
+        {err("agreed") && <Typography sx={{ fontSize: { xs: 11, sm: 12 }, color: c.errText, mt: 0.5 }}>{err("agreed")}</Typography>}
       </Box>
 
       <PrimaryButton onClick={handleSubmit} disabled={submitting}>
@@ -717,8 +728,8 @@ export default function PostTrip() {
       flightNumber: f.flightNumber.trim().toUpperCase(),
       fromCode: airportCode(f.from),
       toCode: airportCode(f.to),
-      departureTime: f.departure,
-      arrivalTime: f.arrival,
+      departureTime: new Date(f.departure).toISOString(),
+      arrivalTime: new Date(f.arrival).toISOString(),
     })),
   });
 
@@ -727,6 +738,12 @@ export default function PostTrip() {
     setSubmitting(true);
 
     try {
+      const hours = prefillTrip?._id ? 1 : 3;
+      const cutoff = Date.now() + hours * 3600000;
+      if (!(new Date(form.flights[0]?.departure).getTime() >= cutoff) || (prefillTrip?._id && !(new Date(prefillTrip.flights?.[0]?.departureTime).getTime() >= cutoff))) {
+        toast.error(`Departure must be at least ${hours} hour(s) away.`, toasts);
+        return;
+      }
       const payload = buildPayload();
       const token = localStorage.getItem("token");
       if (!token) {
@@ -754,7 +771,7 @@ export default function PostTrip() {
           },
           config
         );
-        toast.success("Request sent! The trip owner must approve it.");
+        toast.success("Request sent! The trip owner must approve it.", toasts);
         setContactConsentOpen(false);
       } else {
         await axios.post(`${Api}/travel-buddy`, payload, config);
@@ -820,25 +837,25 @@ export default function PostTrip() {
         maxWidth="xs"
         PaperProps={{ sx: { m: { xs: 2, sm: 4 }, width: { xs: "calc(100% - 32px)", sm: "100%" } } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: c.navy, fontSize: { xs: 18, sm: 20 } }}>
+        <DialogTitle sx={{ fontWeight: 800, color: c.navy, fontSize: { xs: 16, sm: 18, md: 20 }, px: { xs: 2, sm: 3 } }}>
           Share contact details?
         </DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{ fontSize: { xs: 14, sm: 16 } }}>
+        <DialogContent sx={{ px: { xs: 2, sm: 3 } }}>
+          <DialogContentText sx={{ fontSize: { xs: 13, sm: 14.5, md: 16 }, lineHeight: 1.5 }}>
             By sending this Travel Buddy request, you agree that your registered
             contact details may be shared with the trip owner if they approve
             the request and both of you consent to the connection.
           </DialogContentText>
-          <Alert severity="info" sx={{ mt: 2, fontSize: { xs: 13, sm: 14 } }}>
+          <Alert severity="info" sx={{ mt: 2, fontSize: { xs: 12, sm: 13, md: 14 } }}>
             Your contact details will not be unlocked just by sending the request.
             The trip owner must approve it and agree to contact sharing too.
           </Alert>
         </DialogContent>
         <DialogActions
           sx={{
-            p: 2,
+            p: { xs: 1.5, sm: 2 },
             pt: 0,
-            gap: 1,
+            gap: { xs: 0.75, sm: 1 },
             flexDirection: { xs: "column-reverse", sm: "row" },
             alignItems: "stretch",
             "& > :not(style) ~ :not(style)": { ml: 0 },
@@ -848,7 +865,7 @@ export default function PostTrip() {
             color="inherit"
             disabled={submitting}
             onClick={() => setContactConsentOpen(false)}
-            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+            sx={{ minHeight: { xs: 40, sm: 44 }, width: { xs: "100%", sm: "auto" }, fontSize: { xs: 13, sm: 14 } }}
           >
             Cancel
           </Button>
@@ -856,7 +873,7 @@ export default function PostTrip() {
             variant="contained"
             disabled={submitting}
             onClick={createOrUpdateTrip}
-            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+            sx={{ minHeight: { xs: 40, sm: 44 }, width: { xs: "100%", sm: "auto" }, fontSize: { xs: 13, sm: 14 } }}
           >
             {submitting ? "Sending..." : "Agree & Send Request"}
           </Button>

@@ -7,7 +7,7 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 // Hard ceiling before we even try to compress. A raw 500 MB file is almost
 // certainly a mistake — refuse early so the browser doesn't OOM trying to
 // decode it. Anything ≤ this limit gets compressed down first.
-const MAX_RAW_SIZE = 25 * 1024 * 1024; // 25 MB
+const MAX_RAW_SIZE = 5 * 1024 * 1024; // 5 MB
 
 // Compression targets. Tuned to Instagram-like behavior:
 //   - 1080 px longest edge  → matches IG feed width, plenty for profile/rides

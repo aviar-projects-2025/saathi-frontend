@@ -109,13 +109,13 @@ export default function Sidebar({ onItemClick, isMobile = false }) {
       id: "my-profile",
       label: "My Profile",
       icon: <PersonIcon />,
-      link: "/user-profile",
+      link: "/profile",
     },
     {
       id: "settings",
       label: "Settings",
       icon: <SettingsIcon />,
-      link: "/myprofile",
+      link: "/settings",
     },
   ];
 
@@ -251,7 +251,7 @@ export default function Sidebar({ onItemClick, isMobile = false }) {
               },
               overflow: "hidden",
             }}
-            onClick={() => navigate("/user-profile")}
+            onClick={() => navigate("/profile")}
           >
             <Typography
               sx={{

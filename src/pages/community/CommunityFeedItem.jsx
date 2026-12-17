@@ -138,7 +138,7 @@ export default function CommunityFeedItem({
 
     const hasTitle = !!livePost?.title;
     const body = livePost?.description || "";
-    const isLong = body.length > 120;
+    const isLong = body.trim().split(/\s+/).length > 35;
 
     const openProfile = () => onUserClick?.(author);
     const handleEdit = () => { setMenuAnchor(null); openEdit(livePost); };

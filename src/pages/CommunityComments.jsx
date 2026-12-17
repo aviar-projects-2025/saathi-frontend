@@ -138,29 +138,42 @@ const NORMALIZED_BAD_WORDS = new Set(
 );
 
 // 3. PROFANITY FILTER
+
 const sanitizeProfanity = (value = "") => {
   if (!value) return "";
 
   let sanitized = value;
 
-  // Match complete words and phrases
-  BAD_WORDS.forEach((word) => {
-    if (!word) return;
+  // Normalize bad words for comparison
+  const normalizedBadWords = new Set(
+    BAD_WORDS.map((word) =>
+      normalizeProfanityText(word)
+    )
+  );
 
-    const regex = new RegExp(
-      `(?<![a-z0-9])${escapeRegex(word)}(?![a-z0-9])`,
-      "gi"
-    );
-
-    sanitized = sanitized.replace(regex, "");
-  });
-
-  // Detect obfuscated words
+  // Check only completed words (space or punctuation).
+  // Do not check the word currently being typed.
   sanitized = sanitized.replace(
-    /[a-z0-9@!|$]+(?:[._-]?[a-z0-9@!|$]+)*/gi,
-    (word) => {
-      const normalized = normalizeProfanityText(word);
-      return NORMALIZED_BAD_WORDS.has(normalized) ? "" : word;
+    /[a-zA-Z0-9@!|$]+/g,
+    (word, offset, fullText) => {
+
+      const nextChar = fullText[offset + word.length];
+
+      // If the word is at the end of input,
+      // allow the user to continue typing.
+      if (!nextChar) return word;
+
+      // Only validate when a word is completed
+      if (/[a-zA-Z0-9]/.test(nextChar)) {
+        return word;
+      }
+
+      const normalized =
+        normalizeProfanityText(word);
+
+      return normalizedBadWords.has(normalized)
+        ? ""
+        : word;
     }
   );
 
@@ -168,8 +181,9 @@ const sanitizeProfanity = (value = "") => {
   return sanitized
     .replace(/[ \t]{2,}/g, " ")
     .replace(/ *\n */g, "\n")
-    .trim();
+    .replace(/\n{3,}/g, "\n\n");
 };
+
 
 // 4. EMAIL FILTER
 const sanitizeEmail = (value = "") => {
@@ -483,10 +497,10 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         prev.map((item) =>
           item._id === commentId
             ? {
-                ...item,
-                likes: res.data.likes,
-                likedByCurrentUser: res.data.liked,
-              }
+              ...item,
+              likes: res.data.likes,
+              likedByCurrentUser: res.data.liked,
+            }
             : item
         )
       );
@@ -575,6 +589,7 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
     );
 
   /* ── reusable renderer for a comment/reply bubble, with menu + edit ── */
+
   const renderCommentBody = (item, isChild = false) => {
     const isOwner = item.userId?._id === user.id;
     const isEditing = editingCommentId === item._id;
@@ -584,30 +599,54 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
         sx={{
           bgcolor: "#F7F7F7",
           borderRadius: 2.5,
-          px: { xs: isChild ? 0.9 : 1, sm: isChild ? 1.1 : 1.25 },
-          py: { xs: isChild ? 0.4 : 0.5, sm: isChild ? 0.6 : 0.75 },
+          px: {
+            xs: isChild ? 0.9 : 1,
+            sm: isChild ? 1.1 : 1.25,
+          },
+          py: {
+            xs: isChild ? 0.4 : 0.5,
+            sm: isChild ? 0.6 : 0.75,
+          },
           position: "relative",
         }}
       >
         {isEditing ? (
           <EditCommentInput
             value={editText}
-            onChange={(e) => setEditText(sanitizeLive(e.target.value))}
+            onChange={(e) =>
+              setEditText(sanitizeLive(e.target.value))
+            }
             onSave={() => handleEditSave(item._id)}
             onCancel={handleEditCancel}
             load={editSubmitting}
           />
         ) : (
           <Stack
-            direction="row"
-            alignItems="flex-start"
-            justifyContent="space-between"
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 0.4,
+              width: "100%",
+              minWidth: 0,
+            }}
           >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+            {/* Name left + MoreVert right */}
+            <Stack
+              sx={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: "100%",
+                minWidth: 0,
+              }}
+            >
               <Typography
-                fontWeight={700}
                 noWrap
                 sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontWeight: 700,
                   fontSize: {
                     xs: isChild ? "0.65rem" : "0.7rem",
                     sm: isChild ? "0.7rem" : "0.75rem",
@@ -617,30 +656,37 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
               >
                 {item.userId?.firstName} {item.userId?.lastName}
               </Typography>
-              <Typography
-                sx={{
-                  fontSize: {
-                    xs: isChild ? "0.68rem" : "0.72rem",
-                    sm: isChild ? "0.74rem" : "0.78rem",
-                    md: isChild ? "0.78rem" : "0.82rem",
-                  },
-                  lineHeight: 1.4,
-                  wordBreak: "break-word",
-                }}
-              >
-                {item.comment}
-              </Typography>
-            </Box>
 
-            {isOwner && (
-              <IconButton
-                size="small"
-                onClick={(e) => handleMenuOpen(e, item)}
-                sx={{ p: 0.25, ml: 0.5, flexShrink: 0 }}
-              >
-                <MoreVertIcon sx={{ fontSize: "1rem" }} />
-              </IconButton>
-            )}
+              {isOwner && (
+                <IconButton
+                  size="small"
+                  onClick={(e) => handleMenuOpen(e, item)}
+                  sx={{
+                    p: 0.25,
+                    ml: 0.5,
+                    flexShrink: 0,
+                  }}
+                >
+                  <MoreVertIcon sx={{ fontSize: "1rem" }} />
+                </IconButton>
+              )}
+            </Stack>
+
+            {/* Comment below */}
+            <Typography
+              sx={{
+                fontSize: {
+                  xs: isChild ? "0.68rem" : "0.72rem",
+                  sm: isChild ? "0.74rem" : "0.78rem",
+                  md: isChild ? "0.78rem" : "0.82rem",
+                },
+                lineHeight: 1.4,
+                wordBreak: "break-word",
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {item.comment}
+            </Typography>
           </Stack>
         )}
       </Box>
@@ -778,6 +824,7 @@ const CommunityComments = ({ post, user, onCommentsChanged }) => {
                           ml: 0.75,
                           cursor: "pointer",
                           userSelect: "none",
+                          color: "#0085e4"
                         }}
                       >
                         Reply
