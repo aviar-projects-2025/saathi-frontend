@@ -1077,24 +1077,51 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   // 1. PROFANITY FILTER
   // ====================
 
-  const sanitizeProfanity = (value) => {
-    if (!value) return "";
+  
+const sanitizeProfanity = (value = "") => {
+  if (!value) return "";
 
-    let sanitized = value;
+  let sanitized = value;
 
-    BAD_WORDS.forEach((word) => {
-      if (!word.trim()) return;
+  // Normalize bad words for comparison
+  const normalizedBadWords = new Set(
+    BAD_WORDS.map((word) =>
+      normalizeProfanityText(word)
+    )
+  );
 
-      const regex = new RegExp(
-        `\\b${escapeRegex(word)}\\b`,
-        "gi"
-      );
+  // Check only completed words (space or punctuation).
+  // Do not check the word currently being typed.
+  sanitized = sanitized.replace(
+    /[a-zA-Z0-9@!|$]+/g,
+    (word, offset, fullText) => {
 
-      sanitized = sanitized.replace(regex, "");
-    });
+      const nextChar = fullText[offset + word.length];
 
-    return sanitized;
-  };
+      // If the word is at the end of input,
+      // allow the user to continue typing.
+      if (!nextChar) return word;
+
+      // Only validate when a word is completed
+      if (/[a-zA-Z0-9]/.test(nextChar)) {
+        return word;
+      }
+
+      const normalized =
+        normalizeProfanityText(word);
+
+      return normalizedBadWords.has(normalized)
+        ? ""
+        : word;
+    }
+  );
+
+  // Clean extra spaces
+  return sanitized
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+};
 
 
   // 2. EMAIL FILTER

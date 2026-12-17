@@ -32,6 +32,13 @@ import socket from "../socket";
 import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
 import ProfileModal from "./Avatar.jsx";
 import { formatDate } from "../utils/formatDate";
+import DirectionsCarRoundedIcon from "@mui/icons-material/DirectionsCarRounded";
+import LocationOnRoundedIcon from "@mui/icons-material/LocationOnRounded";
+import PlaceRoundedIcon from "@mui/icons-material/Place";
+import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 
 const BRAND = "#E8650A";
 const LINE = "#E8DED4";
@@ -193,6 +200,7 @@ function EditRideModal({ ride, onSave, onClose }) {
   );
 }
 
+
 function DeleteConfirmDialog({ ride, onConfirm, onClose }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -200,48 +208,246 @@ function DeleteConfirmDialog({ ride, onConfirm, onClose }) {
   const handleConfirm = async () => {
     setDeleting(true);
     setError("");
+
     try {
       await axios.patch(
-        `${Api}/rides/cancelride/${ride._id || ride.id}?type=Cancel`, {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` } }
+        `${Api}/rides/cancelride/${ride._id || ride.id}?type=Cancel`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+          },
+        }
       );
+
       onConfirm(ride);
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to cancel ride. Please try again.");
+      setError(
+        err?.response?.data?.message ||
+        "Failed to cancel ride. Please try again."
+      );
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <Dialog open maxWidth="xs" fullWidth onClose={(e, reason) => { if (reason !== "backdropClick") onClose(); }}
-      PaperProps={{ sx: { borderRadius: 3, mx: { xs: 2, sm: "auto" }, width: { xs: "calc(100% - 32px)", sm: "100%" } } }}>
-      <DialogTitle sx={{ fontWeight: 800, pr: 5, fontSize: { xs: "1rem", sm: "1.15rem" } }}>
+    <Dialog
+      open
+      maxWidth="xs"
+      fullWidth
+      onClose={(e, reason) => {
+        if (reason !== "backdropClick" && !deleting) {
+          onClose();
+        }
+      }}
+      PaperProps={{
+        sx: {
+          borderRadius: { xs: 2.5, sm: 3 },
+          width: {
+            xs: "calc(100% - 24px)",
+            sm: "calc(100% - 40px)",
+          },
+          maxWidth: { xs: "none", sm: 420 },
+          m: { xs: 1.5, sm: 2 },
+          overflow: "hidden",
+        },
+      }}
+    >
+      {/* Header */}
+      <DialogTitle
+        sx={{
+          fontWeight: 800,
+          pr: 6,
+          pl: { xs: 2, sm: 2.5 },
+          pt: { xs: 2, sm: 2.5 },
+          pb: 1,
+          fontSize: {
+            xs: "0.95rem",
+            sm: "1.1rem",
+          },
+          lineHeight: 1.4,
+        }}
+      >
         Are you sure you want to cancel this ride?
-        <IconButton onClick={onClose} aria-label="Close" sx={{ position: "absolute", right: 8, top: 8, width: 44, height: 44 }}><CloseIcon fontSize="small" /></IconButton>
+
+        <IconButton
+          onClick={onClose}
+          disabled={deleting}
+          aria-label="Close"
+          sx={{
+            position: "absolute",
+            right: 6,
+            top: 6,
+            width: 42,
+            height: 42,
+          }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
       </DialogTitle>
-      <DialogContent>
-        <Typography color="text.secondary" sx={{ fontSize: { xs: "0.82rem", sm: "0.9rem" } }}>
-          This will cancel your ride. Anyone who requested it will be notified.
+
+      {/* Content */}
+      <DialogContent
+        sx={{
+          px: { xs: 2, sm: 2.5 },
+          pt: 1,
+          pb: 2,
+        }}
+      >
+        <Typography
+          color="text.secondary"
+          sx={{
+            fontSize: {
+              xs: "0.8rem",
+              sm: "0.9rem",
+            },
+            lineHeight: 1.6,
+          }}
+        >
+          This will cancel your ride. Anyone who requested it
+          will be notified.
         </Typography>
-        <Paper elevation={0} sx={{ mt: 2, px: 2, py: 1.5, bgcolor: "#FFF8F2", border: "1px solid #F0E6DC", borderRadius: 2.5 }}>
-          <Typography sx={{ fontSize: "0.95rem", fontWeight: 700, wordBreak: "break-word" }}>
-            {formFrom(ride)} <Box component="span" sx={{ color: BRAND, mx: 0.5 }}>→</Box> {formTo(ride)}
+
+        {/* Ride Details */}
+        <Paper
+          elevation={0}
+          sx={{
+            mt: 2,
+            px: { xs: 1.5, sm: 2 },
+            py: { xs: 1.25, sm: 1.5 },
+            bgcolor: "#FFF8F2",
+            border: "1px solid #F0E6DC",
+            borderRadius: 2.5,
+            width: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <Typography
+            sx={{
+              fontSize: {
+                xs: "0.85rem",
+                sm: "0.95rem",
+              },
+              fontWeight: 700,
+              lineHeight: 1.5,
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
+            }}
+          >
+            {formFrom(ride)}
+            <Box
+              component="span"
+              sx={{
+                color: BRAND,
+                mx: 0.5,
+                display: "inline-block",
+              }}
+            >
+              →
+            </Box>
+            {formTo(ride)}
           </Typography>
-          <Typography sx={{ fontSize: "0.8rem", color: "#757575", fontWeight: 500 }}>{fmtDate(ride.startTime)}</Typography>
+
+          <Typography
+            sx={{
+              mt: 0.5,
+              fontSize: {
+                xs: "0.75rem",
+                sm: "0.8rem",
+              },
+              color: "#757575",
+              fontWeight: 500,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {fmtDate(ride.startTime)}
+          </Typography>
         </Paper>
-        {error && <Alert severity="error" sx={{ mt: 1.5, borderRadius: 2 }}>{error}</Alert>}
+
+        {/* Error */}
+        {error && (
+          <Alert
+            severity="error"
+            sx={{
+              mt: 1.5,
+              borderRadius: 2,
+              fontSize: "0.8rem",
+              alignItems: "center",
+              "& .MuiAlert-message": {
+                minWidth: 0,
+                overflowWrap: "anywhere",
+              },
+            }}
+          >
+            {error}
+          </Alert>
+        )}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <Button onClick={onClose} variant="outlined" sx={{ flex: 1, minHeight: 44, bgcolor: "#757575", color: "#fff", "&:hover": { bgcolor: "#616161" } }}>Keep ride</Button>
-        <Button onClick={handleConfirm} variant="contained" color="error" disabled={deleting} sx={{ flex: 1, minHeight: 44, fontWeight: 700 }}>
+
+      {/* Actions */}
+      <DialogActions
+        sx={{
+          px: { xs: 2, sm: 2.5 },
+          pb: { xs: 2, sm: 2.5 },
+          pt: 0,
+          gap: 1,
+          display: "flex",
+          flexDirection: "row",
+          "& > :not(style) ~ :not(style)": {
+            ml: 0,
+          },
+        }}
+      >
+        <Button
+          onClick={onClose}
+          disabled={deleting}
+          variant="outlined"
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: { xs: 42, sm: 44 },
+            borderRadius: 2,
+            bgcolor: "#757575",
+            color: "#fff",
+            borderColor: "#757575",
+            fontSize: { xs: "0.78rem", sm: "0.875rem" },
+            fontWeight: 700,
+            textTransform: "none",
+            whiteSpace: "nowrap",
+            "&:hover": {
+              bgcolor: "#616161",
+              borderColor: "#616161",
+            },
+          }}
+        >
+          Keep ride
+        </Button>
+
+        <Button
+          onClick={handleConfirm}
+          variant="contained"
+          color="error"
+          disabled={deleting}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: { xs: 42, sm: 44 },
+            borderRadius: 2,
+            fontSize: { xs: "0.78rem", sm: "0.875rem" },
+            fontWeight: 700,
+            textTransform: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
           {deleting ? "Cancelling..." : "Cancel Ride"}
         </Button>
       </DialogActions>
     </Dialog>
   );
 }
+
 
 function RideCard({
   ride, user, isCurrentRide, showEdit, showDelete, onEdit, onDelete,
@@ -390,37 +596,37 @@ function RideCard({
         </Stack>
 
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, bgcolor: isOwner ? k.bg : "#FFF8E1", px: 2, py: 1.25, flexWrap: "wrap" }}>
-        <Typography sx={{ fontSize: "0.84rem", flex: "1 1 140px" }}>{footerText}</Typography>
-        <Stack direction="row" spacing={1}>
-          {isCurrentRide && canManageTravel && !isCompleted && !isCancelled && (
-            <Button size="small" variant="contained" disabled={busy} onClick={() => onTravelAction(ride)} sx={{ bgcolor: isStarted ? "#C62828" : "#E8650A", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: isStarted ? "#9B1C1C" : "#C85508" } }}>
-              {busy ? "Please wait…" : isStarted ? "Complete Ride" : "Start Ride"}
+          <Typography sx={{ fontSize: "0.84rem", flex: "1 1 140px" }}>{footerText}</Typography>
+          <Stack direction="row" spacing={1}>
+            {isCurrentRide && canManageTravel && !isCompleted && !isCancelled && (
+              <Button size="small" variant="contained" disabled={busy} onClick={() => onTravelAction(ride)} sx={{ bgcolor: isStarted ? "#C62828" : "#E8650A", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: isStarted ? "#9B1C1C" : "#C85508" } }}>
+                {busy ? "Please wait…" : isStarted ? "Complete Ride" : "Start Ride"}
+              </Button>
+            )}
+            <Button size="small" variant="contained" onClick={() => setDetailsOpen(true)} sx={{ bgcolor: isOwner ? k.color : "#EAB821", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: k.color, opacity: 0.9 } }}>
+              {isOffer && pendingCount > 0 ? "Review" : "View"}
             </Button>
-          )}
-          <Button size="small" variant="contained" onClick={() => setDetailsOpen(true)} sx={{ bgcolor: isOwner ? k.color : "#EAB821", boxShadow: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: k.color, opacity: 0.9 } }}>
-            {isOffer && pendingCount > 0 ? "Review" : "View"}
-          </Button>
-        </Stack>
-      </Box>
-    </Box >
+          </Stack>
+        </Box>
+      </Box >
 
-      {/* {console.log(ride,'ride')} */ }
+      {/* {console.log(ride,'ride')} */}
 
-  {
-    detailsOpen && (
-      <RideDetailsModal
-        isCurrentRide={isCurrentRide}
-        isOffer={isOffer}
-        isRequestRide={ride?.kind === "request"}
-        ride={ride} user={user} showEdit={showEdit} showDelete={showDelete}
-        onEdit={onEdit} onDelete={onDelete} onClose={() => setDetailsOpen(false)}
-        requests={rideRequests} onApprove={onApprove} onReject={onReject}
-        onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
-        viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
-        onUnmatchMatchedRide={onUnmatchMatchedRide}   /* ★ NEW */
-      />
-    )
-  }
+      {
+        detailsOpen && (
+          <RideDetailsModal
+            isCurrentRide={isCurrentRide}
+            isOffer={isOffer}
+            isRequestRide={ride?.kind === "request"}
+            ride={ride} user={user} showEdit={showEdit} showDelete={showDelete}
+            onEdit={onEdit} onDelete={onDelete} onClose={() => setDetailsOpen(false)}
+            requests={rideRequests} onApprove={onApprove} onReject={onReject}
+            onRequestUpdated={onRequestUpdated} approveLoading={approveLoading} rejectLoading={rejectLoading}
+            viewerIsAcceptedPassenger={Boolean(myRequest && ["ACCEPTED", "APPROVED"].includes(String(myRequest.status || "").toUpperCase()))}
+            onUnmatchMatchedRide={onUnmatchMatchedRide}   /* ★ NEW */
+          />
+        )
+      }
     </>
   );
 }
@@ -556,7 +762,7 @@ const MyRides = () => {
         }),
       ]);
 
-      console.log(receivedRes,'receivedRes')
+      console.log(receivedRes, 'receivedRes')
 
       const receivedList = Array.isArray(receivedRes?.data?.data) ? receivedRes.data.data : [];
       const sentList = Array.isArray(sentRes?.data?.data) ? sentRes.data.data : [];
@@ -963,87 +1169,362 @@ const MyRides = () => {
     <Box sx={{ width: "100%", maxWidth: 760, mx: "auto", boxSizing: "border-box", overflowX: "hidden", bgcolor: "#FAF8F5", color: "#242424", px: { xs: 1.5, sm: 2, md: 3 }, py: { xs: 2, sm: 3 }, "& .MuiButton-root": { textTransform: "none", fontWeight: 600, borderRadius: "10px" } }}>
       <Typography variant="h5" fontWeight={800} sx={{ color: "#142958", fontSize: { xs: "1.35rem", sm: "1.6rem" }, letterSpacing: "-0.4px", mb: 2 }}>My Rides</Typography>
 
+
       {(loadingHelpProposals || pendingProposals.length > 0) && (
-        <Paper elevation={0} sx={{ border: `1px solid ${LINE}`, borderLeft: `4px solid ${BRAND}`, borderRadius: "14px", overflow: "hidden", mb: 2, bgcolor: "#fff" }}>
-          <Box onClick={() => setOffersOpen((o) => !o)} role="button" sx={{ display: "flex", alignItems: "center", gap: 1.25, p: 1.5, cursor: "pointer" }}>
-            {loadingHelpProposals && pendingProposals.length === 0 ? <CircularProgress size={22} sx={{ color: BRAND }} /> : <Chip label={pendingProposals.length} size="small" sx={{ bgcolor: BRAND, color: "#fff", fontWeight: 800 }} />}
+        <Paper
+          elevation={0}
+          sx={{
+            border: `1px solid ${LINE}`,
+            borderRadius: "14px",
+            overflow: "hidden",
+            mb: 2,
+            bgcolor: "#fff",
+          }}
+        >
+          {/* Header */}
+          <Box
+            onClick={() => setOffersOpen((o) => !o)}
+            role="button"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1.25,
+              p: 1.75,
+              cursor: "pointer",
+              bgcolor: "#FFFCF9",
+            }}
+          >
+            {loadingHelpProposals && pendingProposals.length === 0 ? (
+              <CircularProgress size={21} sx={{ color: BRAND }} />
+            ) : (
+              <Chip
+                label={pendingProposals.length}
+                size="small"
+                sx={{
+                  bgcolor: BRAND,
+                  color: "#fff",
+                  fontWeight: 800,
+                  minWidth: 28,
+                }}
+              />
+            )}
+
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 800, fontSize: "0.95rem" }}>People offered to help you</Typography>
-              <Typography variant="body2" color="text.secondary">On your ride requests · tap to review</Typography>
+              <Typography sx={{ fontWeight: 800, fontSize: "0.95rem" }}>
+                People offered to help you
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Review and respond to ride offers
+              </Typography>
             </Box>
-            <ExpandMoreIcon sx={{ transform: offersOpen ? "rotate(180deg)" : "none", transition: "transform .2s", color: "text.secondary" }} />
+
+            <ExpandMoreIcon
+              sx={{
+                transform: offersOpen ? "rotate(180deg)" : "none",
+                transition: "transform .2s",
+                color: "text.secondary",
+              }}
+            />
           </Box>
+
           <Collapse in={offersOpen} unmountOnExit>
             <Divider />
-            <Stack divider={<Divider />}>
-              {pendingProposals.map((proposal) => {
-                const helper = proposal?.helperId && typeof proposal.helperId === "object" ? proposal.helperId : {};
-                const reqRide = proposal?.requestRideId && typeof proposal.requestRideId === "object" ? proposal.requestRideId : {};
-                const offer = proposal?.offerDetails && typeof proposal.offerDetails === "object" ? proposal.offerDetails : {};
-                const name = [helper.firstName, helper.lastName].filter(Boolean).join(" ") || "Community member";
-                const from = offer.from || reqRide.from || "—";
-                const dest = offer.destination || reqRide.destination || "—";
-                const mode = offer.modeOfTravel || reqRide.modeOfTravel || "Any mode";
-                const st = offer.startTime || reqRide.startTime;
-                const responding = respondingProposalId === proposal._id;
-                return (
-                  <Box key={proposal._id} sx={{ p: { xs: 1.5, sm: 2 } }}>
-                    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.25 }}>
-                      <ProtectedAvatar
-                        src={helper.profileImageUrl || ""}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelectedProfile(helper);
-                          setProfileModalOpen(true);
-                        }}
-                        sx={{ width: 40, height: 40, bgcolor: "#FFF0E3", color: "#C65B00", fontWeight: 800 }}>
-                        {`${helper.firstName?.[0] || ""}${helper.lastName?.[0] || ""}` || "U"}
-                      </ProtectedAvatar>
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography sx={{ fontWeight: 700, fontSize: "0.92rem" }} noWrap>{name}</Typography>
-                        <Typography variant="caption" color="text.secondary">can help with your request</Typography>
+
+            {pendingProposals.map((proposal, index) => {
+              const helper =
+                proposal?.helperId && typeof proposal.helperId === "object"
+                  ? proposal.helperId
+                  : {};
+
+              const reqRide =
+                proposal?.requestRideId &&
+                  typeof proposal.requestRideId === "object"
+                  ? proposal.requestRideId
+                  : {};
+
+              const offer =
+                proposal?.offerDetails &&
+                  typeof proposal.offerDetails === "object"
+                  ? proposal.offerDetails
+                  : {};
+
+              const name =
+                [helper.firstName, helper.lastName]
+                  .filter(Boolean)
+                  .join(" ") || "Community member";
+
+              const from = offer.from || reqRide.from || "—";
+              const dest = offer.destination || reqRide.destination || "—";
+              const mode = offer.modeOfTravel || reqRide.modeOfTravel || "Any mode";
+              const st = offer.startTime || reqRide.startTime;
+              const responding = respondingProposalId === proposal._id;
+              const passengers = reqRide.passengers || 1;
+
+              return (
+                <Box
+                  key={proposal._id}
+                  sx={{
+                    p: { xs: 1.5, sm: 2 },
+                    borderBottom:
+                      index !== pendingProposals.length - 1
+                        ? `1px solid ${LINE}`
+                        : "none",
+                  }}
+                >
+                  {/* Helper information */}
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={1.25}
+                  >
+                    <ProtectedAvatar
+                      src={helper.profileImageUrl || ""}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedProfile(helper);
+                        setProfileModalOpen(true);
+                      }}
+                      sx={{
+                        width: 42,
+                        height: 42,
+                        bgcolor: "#FFF0E3",
+                        color: "#C65B00",
+                        fontWeight: 800,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {`${helper.firstName?.[0] || ""}${helper.lastName?.[0] || ""}` || "U"}
+                    </ProtectedAvatar>
+
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        sx={{ fontWeight: 800, fontSize: "0.9rem" }}
+                        noWrap
+                      >
+                        {name}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                      >
+                        Offered to help with your request
+                      </Typography>
+                    </Box>
+
+                    <Chip
+                      label="Pending"
+                      size="small"
+                      sx={{
+                        bgcolor: "#FFF4E5",
+                        color: "#A65B00",
+                        fontWeight: 700,
+                        fontSize: "0.7rem",
+                      }}
+                    />
+                  </Stack>
+
+                  {/* Route information */}
+                  <Box
+                    sx={{
+                      mt: 1.5,
+                      p: 1.5,
+                      bgcolor: "#FAFAFA",
+                      borderRadius: "10px",
+                      border: "1px solid #F0ECE8",
+                    }}
+                  >
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={1}
+                    >
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                        >
+                          FROM
+                        </Typography>
+                        <Typography
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: "0.85rem",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {from}
+                        </Typography>
+                      </Box>
+
+                      <ArrowForwardIcon
+                        sx={{ color: BRAND, fontSize: 20 }}
+                      />
+
+                      <Box sx={{ flex: 1, minWidth: 0, textAlign: "right" }}>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                        >
+                          TO
+                        </Typography>
+                        <Typography
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: "0.85rem",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {dest}
+                        </Typography>
                       </Box>
                     </Stack>
-                    <Paper variant="outlined" sx={{ p: 1.5, borderRadius: "12px", borderColor: "#EFE5DC", bgcolor: "#FFFCF9" }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: "0.9rem", overflowWrap: "anywhere" }}>
-                        {from} <ArrowForwardIcon sx={{ fontSize: 14, color: BRAND, verticalAlign: "middle" }} /> {dest}
-                      </Typography>
-                      <Typography sx={{ mt: 0.4, fontSize: "0.8rem", color: "#777783" }}>
-                        {st ? moment(st).format("DD MMM YYYY, hh:mm A") : "Time not specified"}
-                      </Typography>
 
-                      <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
-                        <Chip size="small" variant="outlined" label={mode} />
-                        <Chip size="small" variant="outlined" label={`${reqRide.passengers || 1} passenger(s)`} />
-                      </Stack>
+                    <Divider sx={{ my: 1.25 }} />
 
-                      {offer.costPerSeat != null && (
-                        <Box sx={{ mt: 1.5, p: 1.5, bgcolor: "#F4F0EA", borderRadius: 1.5 }}>
-                          <Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "#2A2A2A" }}>
-                            Cost Breakdown
-                          </Typography>
-                          <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
-                            <Typography sx={{ fontSize: "0.85rem", color: "#666" }}>
-                              ₹{offer.costPerSeat} × {reqRide.passengers || 1} seat(s)
-                            </Typography>
-                            <Typography sx={{ fontSize: "1rem", fontWeight: 800, color: BRAND }}>
-                              Total: ₹{(Number(offer.costPerSeat) * Number(reqRide.passengers || 1)).toFixed(2)}
-                            </Typography>
-                          </Stack>
-                        </Box>
-                      )}
-                    </Paper>
-                    <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 1.25 }}>
-                      <Button variant="outlined" startIcon={<CancelIcon />} disabled={Boolean(respondingProposalId)} onClick={() => respondToHelpProposal(proposal._id, "reject")} sx={{ flex: { xs: 1, sm: "0 0 auto" }, color: "#A83D36", borderColor: "#E8C6C3", bgcolor: "#fff", minHeight: 40 }}>Decline</Button>
-                      <Button variant="contained" startIcon={responding ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon />} disabled={Boolean(respondingProposalId)} onClick={() => respondToHelpProposal(proposal._id, "accept")} sx={{ flex: { xs: 1, sm: "0 0 auto" }, bgcolor: "#2D6A4F", boxShadow: "none", minHeight: 40, "&:hover": { bgcolor: "#245640", boxShadow: "none" } }}>{responding ? "Processing…" : "Accept"}</Button>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      flexWrap="wrap"
+                      useFlexGap
+                    >
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={mode}
+                      />
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={`${passengers} Passengers`}
+                      />
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={
+                          st
+                            ? moment(st).format("DD MMM YYYY, hh:mm A")
+                            : "Time not specified"
+                        }
+                      />
                     </Stack>
+
+                    {/* Cost */}
+                    {offer.costPerSeat != null && (
+                      <Box
+                        sx={{
+                          mt: 1.5,
+                          pt: 1.25,
+                          borderTop: "1px dashed #DED6CF",
+                        }}
+                      >
+                        <Stack
+                          direction="row"
+                          sx={{
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                          }}
+                        >
+                          <Box>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              Cost per seat
+                            </Typography>
+                            <Typography
+                              sx={{ fontWeight: 700, fontSize: "0.85rem" }}
+                            >
+                              $ {offer.costPerSeat} × {passengers}
+                            </Typography>
+                          </Box>
+
+                          <Box sx={{ textAlign: "right" }}>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              Total cost
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontWeight: 800,
+                                fontSize: "1rem",
+                                color: BRAND,
+                              }}
+                            >
+                              $
+                              {(
+                                Number(offer.costPerSeat) *
+                                Number(passengers)
+                              ).toFixed(2)}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      </Box>
+                    )}
                   </Box>
-                );
-              })}
-            </Stack>
+
+                  {/* Actions */}
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ mt: 1.5, display: "flex", justifyContent: { xs: "stretch", sm: "flex-end" } }}
+                  >
+                    <Button
+                      variant="outlined"
+                      startIcon={<CancelIcon />}
+                      disabled={Boolean(respondingProposalId)}
+                      onClick={() =>
+                        respondToHelpProposal(proposal._id, "reject")
+                      }
+                      sx={{
+                        flex: { xs: 1, sm: "0 0 auto" },
+                        color: "#A83D36",
+                        borderColor: "#E8C6C3",
+                        minHeight: 40,
+                        textTransform: "none",
+                        fontWeight: 700,
+                      }}
+                    >
+                      Decline
+                    </Button>
+
+                    <Button
+                      variant="contained"
+                      startIcon={
+                        responding ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <CheckCircleIcon />
+                        )
+                      }
+                      disabled={Boolean(respondingProposalId)}
+                      onClick={() =>
+                        respondToHelpProposal(proposal._id, "accept")
+                      }
+                      sx={{
+                        flex: { xs: 1, sm: "0 0 auto" },
+                        bgcolor: "#2D6A4F",
+                        boxShadow: "none",
+                        minHeight: 40,
+                        textTransform: "none",
+                        fontWeight: 700,
+                        "&:hover": {
+                          bgcolor: "#245640",
+                          boxShadow: "none",
+                        },
+                      }}
+                    >
+                      {responding ? "Processing…" : "Accept"}
+                    </Button>
+                  </Stack>
+                </Box>
+              );
+            })}
           </Collapse>
         </Paper>
       )}
+
 
       <Box sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "#FAF8F5", pb: 0.5 }}>
         <Tabs value={tab} onChange={handleTabChange} variant="scrollable" scrollButtons={false}
@@ -1078,33 +1559,163 @@ const MyRides = () => {
       {editRide && <EditRideModal ride={editRide} onSave={handleEdit} onClose={() => setEditRide(null)} />}
       {deleteRide && <DeleteConfirmDialog ride={deleteRide} onConfirm={handleDelete} onClose={() => setDeleteRide(null)} />}
 
-      <Dialog open={!!confirmRide} onClose={(e, reason) => { if (reason !== "backdropClick") setConfirmRide(null); }} PaperProps={{ sx: { borderRadius: 3, mx: { xs: 2, sm: "auto" }, width: { xs: "calc(100% - 32px)", sm: "100%" }, maxWidth: 450 } }}>
-        <DialogContent sx={{ pb: 1 }}><Typography sx={{ fontWeight: 700 }}>Looks like your ride is starting</Typography></DialogContent>
-        <DialogContent sx={{ pt: 0 }}>
-          <Typography sx={{ fontSize: "0.9rem", mb: 0.5 }}>From: {confirmRide?.from || "—"}</Typography>
-          <Typography sx={{ fontSize: "0.9rem", mb: 0.5 }}>To: {confirmRide?.destination || "—"}</Typography>
-          <Typography sx={{ fontSize: "0.9rem" }}>Time: {confirmRide?.startTime ? moment(confirmRide.startTime).format("DD MMM YYYY, hh:mm A") : "—"}</Typography>
-        </DialogContent>
 
-        <DialogActions sx={{ px: 2.5, pb: 2, pt: 0, gap: 1, flexWrap: "nowrap" }}>
+
+      <Dialog
+        open={!!confirmRide}
+        onClose={(e, reason) => {
+          if (reason !== "backdropClick") setConfirmRide(null);
+        }}
+        PaperProps={{
+          sx: {
+            width: "100%",
+            maxWidth: 400,
+            mx: 2,
+            borderRadius: "16px",
+            overflow: "hidden",
+          },
+        }}
+      >
+        {/* Header */}
+        <Box sx={{ px: 2.5, pt: 2.5, pb: 1.8 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <Box
+              sx={{
+                width: 44,
+                height: 44,
+                borderRadius: "50%",
+                bgcolor: "#FFF3E5",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <DirectionsCarRoundedIcon sx={{ color: "#E88716", fontSize: 25 }} />
+            </Box>
+
+            <Box sx={{ flex: 1 }}>
+              <Typography sx={{ fontSize: "1.02rem", fontWeight: 800, color: "#292929" }}>
+                Ready to Start?
+              </Typography>
+              <Typography sx={{ fontSize: "0.76rem", color: "#888" }}>
+                Confirm your ride departure
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
+
+        <Divider />
+
+        {/* Message */}
+        <Box sx={{ px: 2.5, py: 1.8 }}>
+          <Typography sx={{ fontSize: "0.85rem", color: "#444", lineHeight: 1.6 }}>
+            Your journey is about to begin! Please review your trip details before confirming.
+          </Typography>
+        </Box>
+
+        {/* Trip Details */}
+        <Box
+          sx={{
+            mx: 2.5,
+            mb: 1.8,
+            p: 1.8,
+            borderRadius: "12px",
+            bgcolor: "#F8F9FA",
+            border: "1px solid #EEEEEE",
+          }}
+        >
+          <Box sx={{ display: "flex", gap: 1.3 }}>
+            {/* Route timeline */}
+
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Box sx={{ mb: 1.2 }}>
+                <Typography sx={{ fontSize: "0.66rem", color: "#999", fontWeight: 700 }}>
+                  FROM
+                </Typography>
+                <Typography sx={{ fontSize: "0.85rem", fontWeight: 700, color: "#333", overflowWrap: "anywhere" }}>
+                  {confirmRide?.from || "—"}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography sx={{ fontSize: "0.66rem", color: "#999", fontWeight: 700 }}>
+                  TO
+                </Typography>
+                <Typography sx={{ fontSize: "0.85rem", fontWeight: 700, color: "#333", overflowWrap: "anywhere" }}>
+                  {confirmRide?.destination || "—"}
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+
+          <Divider sx={{ my: 1.5 }} />
+
+          {/* Departure Time */}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <AccessTimeRoundedIcon sx={{ fontSize: 19, color: "#E58A00" }} />
+            <Typography sx={{ fontSize: "0.8rem", color: "#555", fontWeight: 600 }}>
+              {confirmRide?.startTime
+                ? moment(confirmRide.startTime).format("DD MMM YYYY, hh:mm A")
+                : "Time not specified"}
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* Friendly Reminder */}
+        <Box sx={{ px: 2.5, pb: 1.8 }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.7 }}>
+            <ShieldOutlinedIcon sx={{ color: "#39834D", fontSize: 17 }} />
+            <Typography sx={{ fontSize: "0.75rem", color: "#777" }}>
+              Drive safely. Have a happy journey!
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* Actions */}
+        <DialogActions sx={{ px: 2.5, pb: 2.5, pt: 0, gap: 1 }}>
           <Button
+            fullWidth
             variant="outlined"
             onClick={() => setConfirmRide(null)}
-            sx={{ flex: 1, minWidth: 0, minHeight: 38, borderRadius: "8px", borderColor: "#D6D6D6", color: "#666", fontSize: "0.82rem", fontWeight: 600, textTransform: "none", "&:hover": { borderColor: "#999", bgcolor: "#F5F5F5" } }}
+            sx={{
+              minHeight: 42,
+              borderRadius: "9px",
+              borderColor: "#DADADA",
+              color: "#555",
+              fontSize: "0.83rem",
+              fontWeight: 700,
+              textTransform: "none",
+              "&:hover": { bgcolor: "#F7F7F7", borderColor: "#BBB" },
+            }}
           >
-            Not yet
+            Not Yet
           </Button>
 
           <Button
+            fullWidth
             variant="contained"
             disabled={actionLoading === idOf(confirmRide)}
             onClick={() => handleTravelAction(confirmRide)}
-            sx={{ flex: 1, minWidth: 0, minHeight: 38, borderRadius: "8px", bgcolor: "#F89B04", color: "#FFF", fontSize: "0.82rem", fontWeight: 700, textTransform: "none", boxShadow: "none", "&:hover": { bgcolor: "#DB8700", boxShadow: "none" }, "&.Mui-disabled": { bgcolor: "#F5C978", color: "#FFF" } }}
+            sx={{
+              minHeight: 42,
+              borderRadius: "9px",
+              bgcolor: "#E98B16",
+              color: "#FFF",
+              fontSize: "0.83rem",
+              fontWeight: 800,
+              textTransform: "none",
+              boxShadow: "none",
+              "&:hover": { bgcolor: "#D57B0C", boxShadow: "none" },
+              "&.Mui-disabled": { bgcolor: "#F3C783", color: "#FFF" },
+            }}
           >
-            {actionLoading === idOf(confirmRide) ? "Starting…" : "Start now"}
+            {actionLoading === idOf(confirmRide) ? "Starting..." : "Start Ride"}
           </Button>
         </DialogActions>
       </Dialog>
+
+
 
       <ProfileModal
         open={profileModalOpen}

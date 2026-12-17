@@ -279,41 +279,50 @@ export default function CreatePostModal({
 
 
   // 3. PROFANITY FILTER
+
   const sanitizeProfanity = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
 
+    // Normalize bad words for comparison
     const normalizedBadWords = new Set(
-      BAD_WORDS.map(normalizeProfanityText)
+      BAD_WORDS.map((word) =>
+        normalizeProfanityText(word)
+      )
     );
 
-    // Remove exact bad words and phrases
-    BAD_WORDS.forEach((word) => {
-      if (!word) return;
-
-      const regex = new RegExp(
-        `(?<![a-z0-9])${escapeRegex(word)}(?![a-z0-9])`,
-        "gi"
-      );
-
-      sanitized = sanitized.replace(regex, "");
-    });
-
-    // Detect obfuscated words
+    // Check only completed words (space or punctuation).
+    // Do not check the word currently being typed.
     sanitized = sanitized.replace(
-      /[a-z0-9@!|$]+(?:[\s._-]+[a-z0-9@!|$]+)*/gi,
-      (word) => {
-        const normalized = normalizeProfanityText(word);
+      /[a-zA-Z0-9@!|$]+/g,
+      (word, offset, fullText) => {
 
-        return normalizedBadWords.has(normalized) ? "" : word;
+        const nextChar = fullText[offset + word.length];
+
+        // If the word is at the end of input,
+        // allow the user to continue typing.
+        if (!nextChar) return word;
+
+        // Only validate when a word is completed
+        if (/[a-zA-Z0-9]/.test(nextChar)) {
+          return word;
+        }
+
+        const normalized =
+          normalizeProfanityText(word);
+
+        return normalizedBadWords.has(normalized)
+          ? ""
+          : word;
       }
     );
 
-    // Preserve spaces and new lines while typing
+    // Clean extra spaces
     return sanitized
       .replace(/[ \t]{2,}/g, " ")
-      .replace(/ *\n */g, "\n");
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n");
   };
 
 

@@ -232,8 +232,8 @@ const Register = () => {
   const formattedCountdown = `${Math.floor(lockSeconds / 60)
     .toString()
     .padStart(2, "0")}:${(lockSeconds % 60)
-    .toString()
-    .padStart(2, "0")}`;
+      .toString()
+      .padStart(2, "0")}`;
 
   /* ---------- Legal content (unchanged) ---------- */
   const GUIDELINES_CONTENT = (
@@ -471,7 +471,7 @@ const Register = () => {
         if (!cancelled) {
           setInvitationError(
             error.response?.data?.message ||
-              "This invitation is invalid or has expired."
+            "This invitation is invalid or has expired."
           );
         }
       } finally {
@@ -525,8 +525,8 @@ const Register = () => {
     const savedAttempts = Number(localStorage.getItem(attemptsKey));
     const restoredAttempts =
       Number.isFinite(savedAttempts) &&
-      savedAttempts > 0 &&
-      savedAttempts <= MAX_OTP_ATTEMPTS
+        savedAttempts > 0 &&
+        savedAttempts <= MAX_OTP_ATTEMPTS
         ? savedAttempts
         : MAX_OTP_ATTEMPTS;
 
@@ -797,15 +797,15 @@ const Register = () => {
           localStorage.setItem(getOtpAttemptsKey(phone), String(next));
           setOtpError(
             data.message ||
-              `Invalid OTP. ${next} attempt${next === 1 ? "" : "s"} remaining.`
+            `Invalid OTP. ${next} attempt${next === 1 ? "" : "s"} remaining.`
           );
         }
       }
 
       toast.error(
         error.response?.data?.message ||
-          error.message ||
-          "Invalid OTP",
+        error.message ||
+        "Invalid OTP",
         toasts
       );
     } finally {
@@ -1523,15 +1523,15 @@ const Register = () => {
                 inputMode: "numeric",
                 maxLength: 1,
                 "aria-label": `OTP digit ${index + 1}`,
-                style: {
-                  textAlign: "center",
-                  fontSize: 23,
-                  fontWeight: 800,
-                  padding: "12px 0",
-                },
               }}
               sx={{
                 width: "16%",
+                "& input": {
+                  textAlign: "center",
+                  fontSize: "23px",
+                  fontWeight: 800,
+                  padding: "12px 0",
+                },
                 ...inputSx,
               }}
             />
@@ -1860,8 +1860,8 @@ const Register = () => {
                             onClick={() => {
                               const nextLanguages = selected
                                 ? values.languages.filter(
-                                    (item) => item !== language
-                                  )
+                                  (item) => item !== language
+                                )
                                 : [...values.languages, language];
                               setFieldValue("languages", nextLanguages);
                             }}
@@ -2170,8 +2170,8 @@ const Register = () => {
                   backgroundColor: isDone
                     ? "#176B3A"
                     : isCurrent
-                    ? "#FFF1C2"
-                    : "#EFEFEF",
+                      ? "#FFF1C2"
+                      : "#EFEFEF",
                   color: isDone ? "#FFFFFF" : isCurrent ? "#9C4A0A" : "#666",
                   border: isCurrent ? "2px solid #C65B11" : "none",
                 }}

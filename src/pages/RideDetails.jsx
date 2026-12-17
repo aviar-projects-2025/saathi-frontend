@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Dialog, DialogContent, DialogTitle, DialogContentText, DialogActions, Box,
-  Typography, Chip, Button, IconButton, Avatar, Stack, Collapse, useTheme, useMediaQuery,
+  Typography, Chip, Button, IconButton, Avatar, Stack, Collapse, useTheme, useMediaQuery, Paper, Divider
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
@@ -79,7 +79,7 @@ const genderIcon = { Male: PersonIcon, Female: WomanIcon, Any: GroupsIcon };
 const statusStamp = {
   OPEN: { label: "OPENED", color: TOKENS.accent, bg: TOKENS.accentSoft },
   FULL: { label: "FILLED", color: TOKENS.paper, bg: TOKENS.green },
-  CLOSED: { label: "VOID", color: TOKENS.red, bg: TOKENS.redSoft },
+  CLOSED: { label: "CLOSED", color: TOKENS.red, bg: TOKENS.redSoft },
 };
 
 const requestVisual = (request) => {
@@ -563,6 +563,11 @@ export default function RideDetailsModal({
   const isXs = useMediaQuery(theme.breakpoints.down("sm"));
   const isMd = useMediaQuery(theme.breakpoints.up("md"));
 
+  const [unmatchDialogOpen, setUnmatchDialogOpen] = useState(false);
+  const [selectedUnmatchRide, setSelectedUnmatchRide] = useState(null);
+
+  const BRAND = "#C83F08";
+
   const isRideFinished = ["Started", "Completed", "Cancelled", "Expired"].includes(ride?.travelStatus);
   const pendingMember = requests.flatMap((item) => item?.pendingMembers || []);
 
@@ -686,12 +691,18 @@ export default function RideDetailsModal({
           {ride?.womenOnly != null && <Field icon={FemaleIcon} label="Women Only" value={ride.womenOnly ? "Yes" : "No"} />}
           {ride?.recurringRide != null && <Field icon={CalendarTodayIcon} label="Recurring Ride" value={ride.recurringRide ? "Yes" : "No"} />}
           {ride?.confirmCostSharing != null && <Field icon={CheckCircleIcon} label="Cost Sharing Confirmed" value={ride.confirmCostSharing ? "Yes" : "No"} />}
-          {ride?.kind && <Field icon={DescriptionIcon} label="Ride Kind" value={ride.kind} />}
-          {ride?.passengers != null && ride.passengers !== "" && <Field icon={PeopleIcon} label="Passengers" value={ride.passengers} />}
-          {ride?.bags != null && <Field icon={LuggageIcon} label="Bags" value={ride.bags === 0 ? "No bags" : ride.bags} />}
-          {ride?.travelingWithChild != null && <Field icon={ChildCareIcon} label="Traveling With Child" value={ride.travelingWithChild ? "Yes" : "No"} />}
+          {ride?.kind && (
+            <Field
+              icon={DescriptionIcon}
+              label="Ride Kind"
+              value={ride.kind.charAt(0).toUpperCase() + ride.kind.slice(1)}
+            />
+          )}
+          {ride?.passengers != null && ride.passengers !== "" && ride?.kind != "offer" && <Field icon={PeopleIcon} label="Passengers" value={ride.passengers} />}
+          {ride?.bags != null && ride?.kind != "offer" && <Field icon={LuggageIcon} label="Bags" value={ride.bags === 0 ? "No bags" : ride.bags} />}
+          {ride?.travelingWithChild != null && ride?.kind != "offer" && <Field icon={ChildCareIcon} label="Traveling With Child" value={ride.travelingWithChild ? "Yes" : "No"} />}
           {ride?.flexibility && <Field icon={ScheduleIcon} label="Flexibility" value={ride.flexibility} />}
-          {ride?.womenDriversOnly != null && <Field icon={FemaleIcon} label="Women Drivers Only" value={ride.womenDriversOnly ? "Yes" : "No"} />}
+          {/* {ride?.womenDriversOnly != null && ride?.kind != "offer" && <Field icon={FemaleIcon} label="Women Drivers Only" value={ride.womenDriversOnly ? "Yes" : "No"} />} */}
           {Array.isArray(ride?.helpCanOffer) && ride.helpCanOffer.length > 0 && (
             <Field icon={TranslateIcon} label="Help Offered" value={ride.helpCanOffer.join(", ")} span />
           )}
@@ -735,11 +746,37 @@ export default function RideDetailsModal({
                 )}
 
               {canUnmatch && (
-                <Button onClick={() => onUnmatchMatchedRide?.(ride)} startIcon={<CancelIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
-                  sx={{ fontFamily: TOKENS.bodyFont, textTransform: "none", fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.88rem" }, color: TOKENS.accent, border: `1.5px solid ${TOKENS.accent}`, borderRadius: 5, px: { xs: 1.6, sm: 2.2 }, minHeight: { xs: 40, sm: 44 }, flex: { xs: "1 1 auto", sm: "0 0 auto" }, "&:hover": { bgcolor: TOKENS.accent, color: "#fff" } }}>
+                <Button
+                  onClick={() => {
+                    setSelectedUnmatchRide(ride);
+                    setUnmatchDialogOpen(true);
+                  }}
+                  startIcon={
+                    <CancelIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />
+                  }
+                  size={isMd ? "medium" : "small"}
+                  sx={{
+                    fontFamily: TOKENS.bodyFont,
+                    textTransform: "none",
+                    fontWeight: 700,
+                    fontSize: { xs: "0.8rem", sm: "0.88rem" },
+                    color: TOKENS.accent,
+                    border: `1.5px solid ${TOKENS.accent}`,
+                    borderRadius: 5,
+                    px: { xs: 1.6, sm: 2.2 },
+                    minHeight: { xs: 40, sm: 44 },
+                    flex: { xs: "1 1 auto", sm: "0 0 auto" },
+                    "&:hover": {
+                      bgcolor: TOKENS.accent,
+                      color: "#fff",
+                    },
+                  }}
+                >
                   Un-match
                 </Button>
               )}
+
+
 
               {canCancelWhole && (
                 <Button onClick={() => onDelete(ride)} startIcon={<DeleteIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
@@ -757,6 +794,326 @@ export default function RideDetailsModal({
           );
         })()}
       </Box>
+
+      <Dialog
+        open={unmatchDialogOpen}
+        onClose={() => {
+          setUnmatchDialogOpen(false);
+          setSelectedUnmatchRide(null);
+        }}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            p: { xs: 1, sm: 1.5 },
+            mx: 2,
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            fontWeight: 800,
+            fontSize: "1.1rem",
+            textAlign: "center",
+            pb: 1,
+          }}
+        >
+          Un-match Ride?
+        </DialogTitle>
+
+        <DialogContent>
+          <Box sx={{ textAlign: "center", py: 1 }}>
+            {/* <CancelIcon
+        sx={{
+          fontSize: 48,
+          color: TOKENS.accent,
+          mb: 1,
+        }}
+      /> */}
+
+            <Typography
+              sx={{
+                fontSize: "0.9rem",
+                color: "text.secondary",
+                lineHeight: 1.6,
+                mb: 2,
+              }}
+            >
+              Are you sure you want to un-match this ride?
+              You will no longer be matched with this ride.
+            </Typography>
+
+            <Paper
+              elevation={0}
+              sx={{
+                width: "100%",
+                p: { xs: 1.5, sm: 2 },
+                bgcolor: "#FFF8F2",
+                border: "1px solid #F0E6DC",
+                borderRadius: 2.5,
+                boxSizing: "border-box",
+              }}
+            >
+              {/* From - Travel Icon - To */}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: { xs: 1, sm: 2, md: 3 },
+                  py: 1,
+                  width: "100%",
+                }}
+              >
+                {/* FROM */}
+                <Box
+                  sx={{
+                    flex: "1 1 35%",
+                    minWidth: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: { xs: "0.62rem", sm: "0.7rem" },
+                      fontWeight: 700,
+                      letterSpacing: "0.12em",
+                      color: "#888",
+                      mb: 0.5,
+                    }}
+                  >
+                    FROM
+                  </Typography>
+
+                  <Typography
+                    sx={{
+                      fontFamily: TOKENS.bodyFont,
+                      fontWeight: 700,
+                      fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
+                      color: "#292929",
+                      lineHeight: 1.4,
+                      textAlign: "left",
+                      overflowWrap: "anywhere",
+                      minWidth: 0,
+                    }}
+                  >
+                    {displayFrom || "—"}
+                  </Typography>
+                </Box>
+
+                {/* ROUTE ICON */}
+                <Box
+                  sx={{
+                    flex: "1 1 30%",
+                    minWidth: 40,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    pt: 1.5,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      flex: 1,
+                      borderTop: "2px dashed #D5BDAA",
+                    }}
+                  />
+
+                  <Box
+                    sx={{
+                      width: { xs: 34, sm: 40 },
+                      height: { xs: 34, sm: 40 },
+                      mx: 0.5,
+                      borderRadius: "50%",
+                      bgcolor: "#F5E4D5",
+                      border: "1px solid #EBD3C0",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <TravelIcon
+                      sx={{
+                        fontSize: { xs: 19, sm: 23 },
+                        color: BRAND,
+                      }}
+                    />
+                  </Box>
+
+                  <Box
+                    sx={{
+                      flex: 1,
+                      borderTop: "2px dashed #D5BDAA",
+                    }}
+                  />
+                </Box>
+
+                {/* TO */}
+                <Box
+                  sx={{
+                    flex: "1 1 35%",
+                    minWidth: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: { xs: "0.62rem", sm: "0.7rem" },
+                      fontWeight: 700,
+                      letterSpacing: "0.12em",
+                      color: "#888",
+                      mb: 0.5,
+                    }}
+                  >
+                    TO
+                  </Typography>
+
+                  <Typography
+                    sx={{
+                      fontFamily: TOKENS.bodyFont,
+                      fontWeight: 700,
+                      fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
+                      color: "#292929",
+                      lineHeight: 1.4,
+                      textAlign: "right",
+                      overflowWrap: "anywhere",
+                      minWidth: 0,
+                    }}
+                  >
+                    {displayTo || "—"}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* DATE & TIME */}
+              {(dateLabel || timeLabel) && (
+                <>
+                  <Divider sx={{ my: 1.5, borderColor: "#EDE1D7" }} />
+
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      columnGap: 2.5,
+                      rowGap: 1,
+                    }}
+                  >
+                    {dateLabel && (
+                      <Box
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 0.75,
+                          minWidth: 0,
+                        }}
+                      >
+                        <CalendarTodayIcon
+                          sx={{ fontSize: 17, color: BRAND }}
+                        />
+                        <Typography
+                          sx={{
+                            fontSize: { xs: "0.75rem", sm: "0.82rem" },
+                            fontWeight: 600,
+                            color: "#555",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {dateLabel}
+                        </Typography>
+                      </Box>
+                    )}
+
+                    {timeLabel && (
+                      <Box
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 0.75,
+                          minWidth: 0,
+                        }}
+                      >
+                        <AccessTimeIcon
+                          sx={{ fontSize: 18, color: BRAND }}
+                        />
+                        <Typography
+                          sx={{
+                            fontSize: { xs: "0.75rem", sm: "0.82rem" },
+                            fontWeight: 600,
+                            color: "#555",
+                          }}
+                        >
+                          {timeLabel}
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                </>
+              )}
+            </Paper>
+          </Box>
+        </DialogContent>
+
+        <DialogActions
+          sx={{
+            justifyContent: "center",
+            gap: 1,
+            px: 2,
+            pb: 1.5,
+          }}
+        >
+          <Button
+            variant="outlined"
+            onClick={() => {
+              setUnmatchDialogOpen(false);
+              setSelectedUnmatchRide(null);
+            }}
+            sx={{
+              flex: 1,
+              minHeight: 42,
+              borderRadius: 2,
+              textTransform: "none",
+              fontWeight: 700,
+              color: "text.secondary",
+              borderColor: "#D5D5D5",
+            }}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            variant="contained"
+            onClick={() => {
+              onUnmatchMatchedRide?.(selectedUnmatchRide);
+              setUnmatchDialogOpen(false);
+              setSelectedUnmatchRide(null);
+            }}
+            sx={{
+              flex: 1,
+              minHeight: 42,
+              borderRadius: 2,
+              textTransform: "none",
+              fontWeight: 700,
+              bgcolor: TOKENS.accent,
+              boxShadow: "none",
+              "&:hover": {
+                bgcolor: TOKENS.accent,
+                filter: "brightness(0.9)",
+                boxShadow: "none",
+              },
+            }}
+          >
+            Un-match
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }

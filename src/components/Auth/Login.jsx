@@ -43,6 +43,8 @@ const Login = () => {
 
     const { loginWithOtp, loading, isAuthenticated, user } = useAuth();
 
+    const toasts = ToastConfig();
+
     const [mobile, setMobile] = useState("");
     const [countryCode, setCountryCode] = useState("+1");
 
@@ -578,7 +580,6 @@ const Login = () => {
     // UI
     // =====================================================
 
-    const toasts = ToastConfig();
 
     return (
         <Box

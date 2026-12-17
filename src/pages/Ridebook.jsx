@@ -522,7 +522,7 @@ export default function Ridebook({
     memberSince,
   }) => {
 
-    console.log(memberSince,'memberSince')
+    console.log(memberSince, 'memberSince')
 
     const textStyle = {
       fontSize: {
@@ -777,7 +777,7 @@ export default function Ridebook({
              
             /> */}
 
-            {console.log(ride,'ridee')}
+              {console.log(ride, 'ridee')}
 
               <TrustLine
                 invitedBy={ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName}
@@ -1004,6 +1004,7 @@ export default function Ridebook({
                 />
 
                 <Box sx={{ width: 80, flexShrink: 0 }}>
+
                   <TextField
                     placeholder="Age"
                     type="number"
@@ -1019,22 +1020,35 @@ export default function Ridebook({
                       },
                     }}
                     value={member.age}
-                    error={!!memberErrors[index]?.age}
+                    error={
+                      !!memberErrors[index]?.age ||
+                      (member.age !== "" &&
+                        (Number(member.age) < 18 || Number(member.age) > 120))
+                    }
                     helperText={
                       memberErrors[index]?.age
                         ? isMobile
                           ? "Required"
                           : "Age required"
-                        : ""
+                        : member.age !== "" && Number(member.age) < 18
+                          ? "Age must be at least 18"
+                          : member.age !== "" && Number(member.age) > 100
+                            ? "Age cannot exceed 100"
+                            : ""
                     }
-                    inputProps={{ min: 1, max: 120 }}
+                    inputProps={{ min: 18, max: 120 }}
                     onChange={(e) => {
                       const value = e.target.value;
-                      if (value === "" || (Number(value) >= 1 && Number(value) <= 120)) {
+
+                      if (
+                        value === "" ||
+                        (Number(value) >= 1 && Number(value) <= 120)
+                      ) {
                         handleMemberChange(index, "age", value);
                       }
                     }}
                   />
+
                 </Box>
 
                 <IconButton
