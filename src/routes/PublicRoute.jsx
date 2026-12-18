@@ -25,11 +25,11 @@ const PublicRoute = () => {
 
   // 2. If logged in, redirect to the correct dashboard
   if (isAuthenticated) {
-    if (role === ROLES.ADMIN) {
-      return <Navigate to="/admin/dashboard" replace />;
-    }
+    // if (role === ROLES.ADMIN) {
+    //   return <Navigate to="/admin/dashboard" replace />;
+    // }
 
-    if (role === ROLES.USER) {
+    if (role === ROLES.USER || role === ROLES.ADMIN) {
       // ✅ FIXED: respect refApprove so unapproved users go to waiting-approval,
       // not /find-ride (which otherwise causes a bounce that can hit /unauthorized).
       if (user?.refApprove === "Approved") {

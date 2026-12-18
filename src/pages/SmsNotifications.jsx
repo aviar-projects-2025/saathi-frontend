@@ -90,7 +90,7 @@ const SmsNotifications = () => {
 
         try {
             const res = await axios.patch(
-                `${Api}/notification/optin`,
+                `${Api}/notification/sms-opt-in`,
                 {
                     isMessageApproved: true,
                     messageNumber: fullPhoneNumber,
