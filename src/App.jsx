@@ -91,15 +91,15 @@ function App() {
           </Route>
 
           {/* ADMIN only routes */}
-          <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
+          {/* <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
             <Route element={<AdminLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/users" element={<AdminUsers />} />
             </Route>
-          </Route>
+          </Route> */}
 
           {/* USER only routes */}
-          <Route element={<ProtectedRoute allowedRoles={[ROLES.USER]} />}>
+          <Route element={<ProtectedRoute allowedRoles={[ROLES.USER, ROLES.ADMIN]} />}>
             <Route element={<UserLayout />}>
               <Route path="/home" element={<Home />} />
               <Route path="/find-ride" element={<FindRides />} />
