@@ -121,8 +121,8 @@ const Login = () => {
 
         if (isAuthenticated) {
             if (user?.role === ROLES.ADMIN) {
-                navigate("/admin/dashboard", { replace: true });
-            } else if (user?.refApprove === "Approved") {
+            //     navigate("/find-ride", { replace: true });
+            // } else if (user?.refApprove === "Approved") {
                 navigate("/find-ride", { replace: true });
             } else {
                 navigate("/waiting-approval", { replace: true });

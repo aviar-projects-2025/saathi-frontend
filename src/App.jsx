@@ -87,19 +87,19 @@ function App() {
             <Route path="/forget-password" element={<ForgotPassword />} />
             <Route path="/verify-otp" element={<VerifyOTP />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/optin" element={<SmsNotifications />} />
+            <Route path="/sms-opt-in" element={<SmsNotifications />} />
           </Route>
 
           {/* ADMIN only routes */}
-          <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
+          {/* <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
             <Route element={<AdminLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/users" element={<AdminUsers />} />
             </Route>
-          </Route>
+          </Route> */}
 
           {/* USER only routes */}
-          <Route element={<ProtectedRoute allowedRoles={[ROLES.USER]} />}>
+          <Route element={<ProtectedRoute allowedRoles={[ROLES.USER, ROLES.ADMIN]} />}>
             <Route element={<UserLayout />}>
               <Route path="/home" element={<Home />} />
               <Route path="/find-ride" element={<FindRides />} />
@@ -115,7 +115,7 @@ function App() {
               <Route path="/discover" element={<Discover />} />
               <Route path="/request-ride" element={<RequestRide2 />} />
               <Route path="/notifications" element={<Notifications />} />
-              <Route path="/optin" element={<SmsNotifications />} />
+              <Route path="/sms-opt-in" element={<SmsNotifications />} />
               <Route path="/people-nearby" element={<PeopleNearYou />} />
               <Route path="/travelbuddy/requests" element={<TravelBuddyRequests />} />
               <Route path="/trip-accepted/:id" element={<TripAccepted />} />
