@@ -55,6 +55,22 @@ const actionStyles = {
   danger: { color: "#B91C1C", borderColor: "#B91C1C", borderWidth: 1.5, bgcolor: "#fff", "&:hover": { borderWidth: 1.5, borderColor: "#991B1B", bgcolor: "#FEF2F2" } },
 };
 
+const smallBtnSx = {
+  minHeight: { xs: 28, sm: 30, md: 32 },
+  height: { xs: 28, sm: 30, md: 32 },
+  minWidth: "auto",
+  width: "fit-content",
+  px: { xs: 2, sm: 3, md: 4 },
+  py: 0,
+  fontSize: { xs: 10, sm: 11, md: 12 },
+  fontWeight: 600,
+  lineHeight: 1.2,
+  textTransform: "none",
+  borderRadius: 1.5,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
+};
+
 const labelSx = { fontSize: { xs: 11, sm: 12 }, color: colors.muted };
 const valueSx = { fontSize: { xs: 13, sm: 14 }, fontWeight: 600, overflowWrap: "anywhere" };
 
@@ -83,7 +99,7 @@ function RoleCard({ title, description, onClick }) {
     <Card
       variant="outlined"
       sx={{
-        flex: 1, minWidth: 0, borderRadius: 3, bgcolor: "#fff",
+        flex: 1, minWidth: 0, borderRadius: 1, bgcolor: "#fff",
         transition: "border-color 0.2s", "&:hover": { borderColor: colors.rust },
       }}
     >
@@ -108,7 +124,7 @@ function StatusChip({ status }) {
 
 const rowPaperSx = {
   p: { xs: 1.25, sm: 1.75, md: 2 },
-  borderRadius: 3,
+  borderRadius: 1,
   borderColor: colors.border,
   display: "flex",
   flexDirection: { xs: "column", md: "row" },
@@ -143,23 +159,6 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
     ? "COMPLETED"
     : trip.status;
 
-  // Small, responsive button base — applied AFTER actionStyles so it always wins on sizing
-  const smallBtnSx = {
-    minHeight: { xs: 28, sm: 30, md: 32 },
-    height: { xs: 28, sm: 30, md: 32 },
-    minWidth: "auto",
-    width: "fit-content",
-    px: { xs: 2, sm: 3, md: 4 },
-    py: 0,
-    fontSize: { xs: 10, sm: 11, md: 12 },
-    fontWeight: 600,
-    lineHeight: 1.2,
-    textTransform: "none",
-    borderRadius: 1.5,
-    whiteSpace: "nowrap",
-    flexShrink: 0,
-  };
-
   return (
 
     <Paper
@@ -173,7 +172,7 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
         gap: { xs: 1, sm: 1.5 },
         px: { xs: 1.25, sm: 2 },
         py: { xs: 1.25, sm: 1.5 },
-        borderRadius: 2,
+        borderRadius: 1,
         cursor: "pointer",
         minWidth: 0,
         transition: "box-shadow 0.2s, border-color 0.2s",
@@ -188,12 +187,12 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
         sx={{
           display: "flex",
           alignItems: "center",
-          gap: { xs: 1.25, sm: 1.5 },
-          flex: 1,
-          minWidth: 0,
           width: "100%",
+          minWidth: 0,
+          gap: { xs: 1, sm: 1.5 },
         }}
       >
+        {/* Avatar */}
         <Avatar
           src={trip?.createdBy?.profileImageUrl}
           sx={{
@@ -212,13 +211,19 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
           />
         </Avatar>
 
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          {/* Trip Name + Private Offer */}
+        {/* Name and Trip Details */}
+        <Box
+          sx={{
+            flex: "1 1 0",
+            minWidth: 0,
+            overflow: "hidden",
+          }}
+        >
+          {/* Name + Private Offer */}
           <Box
             sx={{
               display: "flex",
               alignItems: "center",
-              flexWrap: "wrap",
               gap: 0.6,
               minWidth: 0,
             }}
@@ -271,6 +276,30 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
               ? ` · ${trip.createdBy.firstName}`
               : ""}
           </Typography>
+        </Box>
+
+        {/* Vertical Divider */}
+        <Box
+          sx={{
+            width: "1px",
+            alignSelf: "stretch",
+            minHeight: 36,
+            bgcolor: "#D1D5DB",
+            flexShrink: 0,
+          }}
+        />
+
+        {/* Status - Fixed Right */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            flexShrink: 0,
+            minWidth: { xs: 62, sm: 80 },
+          }}
+        >
+          <StatusChip status={displayStatus} />
         </Box>
       </Box>
 
@@ -380,30 +409,6 @@ function MyTripRow({ trip, onViewMatches, showAction = true, viewDetails, curren
             )}
           </Box>
         )}
-
-        {/* Vertical Divider */}
-        <Box
-          sx={{
-            width: "1px",
-            alignSelf: "stretch",
-            minHeight: 32,
-            bgcolor: "#D1D5DB",
-            flexShrink: 0,
-          }}
-        />
-
-        {/* Status at extreme right */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            minWidth: { xs: 58, sm: 72 },
-            flexShrink: 0,
-          }}
-        >
-          <StatusChip status={displayStatus} />
-        </Box>
       </Box>
     </Paper>
 
@@ -430,35 +435,136 @@ function GlobalTripRow({ trip, onViewDetails, currentUserId }) {
         "&:focus-visible": { outline: `2px solid ${colors.rust}`, outlineOffset: 2 },
       }}
     >
-      <Stack direction="row" spacing={{ xs: 1.25, sm: 1.75, md: 2 }} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          width: "100%",
+          minWidth: 0,
+          gap: { xs: 1.25, sm: 1.75, md: 2 },
+        }}
+      >
+        {/* Avatar */}
         <ProtectedAvatar
-          src={trip.createdBy?.profileImageUrl || ""} alt={userName}
-          sx={{ width: { xs: 38, sm: 44, md: 48 }, height: { xs: 38, sm: 44, md: 48 }, flexShrink: 0, bgcolor: isParent ? "#DCEBFA" : "#DDF4E4" }}
+          src={trip.createdBy?.profileImageUrl || ""}
+          alt={userName}
+          sx={{
+            width: { xs: 38, sm: 44, md: 44 },
+            height: { xs: 38, sm: 44, md: 44 },
+            flexShrink: 0,
+            bgcolor: isParent ? "#DCEBFA" : "#DDF4E4",
+          }}
         >
-          <FlightIcon sx={{ color: "#1E293B", transform: "rotate(45deg)", fontSize: { xs: 16, sm: 18, md: 20 } }} />
+          <FlightIcon
+            sx={{
+              color: "#1E293B",
+              transform: "rotate(45deg)",
+              fontSize: { xs: 16, sm: 18, md: 20 },
+            }}
+          />
         </ProtectedAvatar>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 14.5, md: 16 }, color: "#1F2937", overflowWrap: "anywhere", lineHeight: 1.35 }}>
+
+        {/* Name + Trip Details */}
+        <Box
+          sx={{
+            flex: "1 1 0",
+            minWidth: 0,
+            overflow: "hidden",
+          }}
+        >
+          <Typography
+            sx={{
+              fontWeight: 700,
+              fontSize: { xs: 12.5, sm: 14, md: 14 },
+              color: "#1F2937",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              lineHeight: 1.4,
+            }}
+          >
             {userName}{isOwn ? " (you)" : ""} ·{" "}
-            <span style={{ color: isParent ? colors.navy : "#14653A" }}>{isParent ? "Needs Help" : "Can Help"}</span>
+            <Box
+              component="span"
+              sx={{ color: isParent ? colors.navy : "#14653A" }}
+            >
+              {isParent ? "Needs Help" : "Can Help"}
+            </Box>
           </Typography>
-          <Typography sx={{ fontSize: { xs: 11, sm: 12, md: 12.5 }, color: colors.muted, mt: 0.25, overflowWrap: "anywhere" }}>
+
+          <Typography
+            sx={{
+              fontSize: { xs: 11, sm: 12, md: 12.5 },
+              color: colors.muted,
+              mt: 0.25,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {flightNos} · {route} · {dateStr}
           </Typography>
-          <Typography sx={{ fontSize: { xs: 11, sm: 12 }, color: colors.rust, fontWeight: 700, mt: 0.5 }}>
-            {isOwn ? "Your trip · Tap to view" : "Tap to view full trip details"}
-          </Typography>
         </Box>
-      </Stack>
-      <Stack direction="row" sx={rowActionsSx}>
-        <StatusChip status={(["OPEN", "MATCHED"].includes(trip.status) && getArrival(trip)?.getTime() <= Date.now()) ? "COMPLETED" : trip.status} />
+
+        {/* Divider */}
+        <Box
+          sx={{
+            width: "1px",
+            alignSelf: "stretch",
+            minHeight: 32,
+            bgcolor: "#D1D5DB",
+            flexShrink: 0,
+          }}
+        />
+
+        {/* Status - Extreme Right */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            minWidth: { xs: 62, sm: 76 },
+          }}
+        >
+          <StatusChip
+            status={
+              ["OPEN", "MATCHED"].includes(trip.status) &&
+                getArrival(trip)?.getTime() <= Date.now()
+                ? "COMPLETED"
+                : trip.status
+            }
+          />
+        </Box>
+      </Box>
+      <Stack
+        direction="row"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          flex: { xs: 1, sm: "0 1 auto" },
+          minWidth: 0,
+          flexWrap: "wrap",
+          gap: { xs: 0.6, sm: 0.75 },
+        }}
+      >
         <Button
-          variant="outlined" disableElevation
-          onClick={(e) => { e.stopPropagation(); onViewDetails(trip); }}
-          sx={{ ...actionStyles.base, ...actionStyles.outlined }}
+          variant="outlined"
+          disableElevation
+          onClick={(e) => {
+            e.stopPropagation();
+            onViewDetails(trip);
+          }}
+          sx={{
+            ...actionStyles.base,
+            ...actionStyles.outlined,
+            ...smallBtnSx,
+          }}
         >
           View details
         </Button>
+
       </Stack>
     </Paper>
   );
@@ -718,7 +824,7 @@ export default function TravelBuddy() {
   ];
 
   const renderEmpty = (message, action = false) => (
-    <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3, md: 4 }, borderRadius: 3, borderColor: colors.border, textAlign: "center", bgcolor: "#fff" }}>
+    <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3, md: 4 }, borderRadius: 1, borderColor: colors.border, textAlign: "center", bgcolor: "#fff" }}>
       <Typography sx={{ color: colors.muted, fontSize: { xs: 13, sm: 14 }, mb: action ? 2 : 0 }}>{message}</Typography>
       {action && <Button variant="contained" disableElevation onClick={() => navigate("/post-trip")} sx={{ ...actionStyles.base, ...actionStyles.contained, width: { xs: "100%", sm: "auto" }, px: 3 }}>Post your first trip</Button>}
     </Paper>
@@ -836,14 +942,14 @@ export default function TravelBuddy() {
               <Box>
                 {activeTab === "browse" && (
                   <>
-                    <Paper sx={{ p: { xs: 1.25, sm: 1.75, md: 2 }, borderRadius: 3, border: `1px solid ${colors.border}`, mb: { xs: 2, sm: 2.5, md: 3 } }}>
+                    <Paper sx={{ p: { xs: 1.25, sm: 1.75, md: 2 }, borderRadius: 1, border: `1px solid ${colors.border}`, mb: { xs: 2, sm: 2.5, md: 3 } }}>
                       <TextField
                         fullWidth size="small"
                         placeholder="Search by flight number, airline, or airport code"
                         value={search} onChange={(e) => setSearch(e.target.value)}
                         InputProps={{
                           startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" sx={{ fontSize: { xs: 18, sm: 20 } }} /></InputAdornment>,
-                          sx: { borderRadius: 2, bgcolor: "#FAFAFA", fontSize: { xs: 16, sm: 14 } },
+                          sx: { borderRadius: 1, bgcolor: "#FAFAFA", fontSize: { xs: 16, sm: 14 } },
                         }}
                       />
                     </Paper>
@@ -912,7 +1018,7 @@ export default function TravelBuddy() {
             </DialogActions>
           </Dialog>
 
-          <Box sx={{ bgcolor: colors.amberBg, color: colors.amberText, borderRadius: 2.5, px: { xs: 1.5, sm: 2.25 }, py: { xs: 1.25, sm: 1.75 }, fontSize: { xs: 12, sm: 13, md: 13.5 }, lineHeight: 1.6, mt: { xs: 2, sm: 3 } }}>
+          <Box sx={{ bgcolor: colors.amberBg, color: colors.amberText, borderRadius: 1, px: { xs: 1.5, sm: 2.25 }, py: { xs: 1.25, sm: 1.75 }, fontSize: { xs: 12, sm: 13, md: 13.5 }, lineHeight: 1.6, mt: { xs: 2, sm: 3 } }}>
             <Box component="span" sx={{ fontWeight: 700 }}>Safety basics:</Box>{" "}
             companions are volunteers, not caregivers or escorts. Nobody should carry items for anyone else. The family approves every helper.
           </Box>

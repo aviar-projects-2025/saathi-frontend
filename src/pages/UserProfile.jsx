@@ -316,7 +316,7 @@ function PostDetailDialog({
           </Box>
         )}
 
-        {console.log(post, 'post')}
+        {/* {console.log(post, 'post')} */}
 
         <Box
           sx={{

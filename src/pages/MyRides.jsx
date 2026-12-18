@@ -762,7 +762,7 @@ const MyRides = () => {
         }),
       ]);
 
-      console.log(receivedRes, 'receivedRes')
+      // console.log(receivedRes, 'receivedRes')
 
       const receivedList = Array.isArray(receivedRes?.data?.data) ? receivedRes.data.data : [];
       const sentList = Array.isArray(sentRes?.data?.data) ? sentRes.data.data : [];

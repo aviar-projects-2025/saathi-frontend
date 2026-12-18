@@ -1005,151 +1005,186 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   // FILTER SETTINGS
   // ========================================
 
-  const FILTER_SETTINGS = {
-    profanity: true,
-    email: false,       // true = restrict email, false = allow email
-    phoneNumber: false, // true = restrict phone, false = allow phone
-  };
-
-  // PROFANITY / BAD WORD LIST
-  // ==========================
 
   const BAD_WORDS = [
-    // general profanity
-    "ass", "asshole", "arse", "arsehole", "bastard", "bitch", "bitches", "bloody",
-    "bollocks", "bullshit", "crap", "cunt", "damn", "dammit", "dick", "dickhead",
-    "dipshit", "douche", "douchebag", "fuck", "fucker", "fuckers", "fucking",
-    "fucked", "fuk", "fck", "motherfucker", "goddamn", "hell", "jackass",
-    "piss", "pissed", "prick", "shit", "shitty", "shithead", "bullshitter",
-    "slut", "slutty", "whore", "twat", "wanker", "tosser", "bugger", "bollock",
+    // General profanity
+    "ass", "asshole", "arse", "arsehole", "bastard",
+    "bitch", "bitches", "bloody", "bollocks", "bullshit",
+    "crap", "cunt", "damn", "dammit", "dick", "dickhead",
+    "dipshit", "douche", "douchebag", "fuck", "fucker",
+    "fuckers", "fucking", "fucked", "fuk", "fck",
+    "motherfucker", "goddamn", "hell", "jackass",
+    "piss", "pissed", "prick", "shit", "shitty",
+    "shithead", "bullshitter", "slut", "slutty",
+    "whore", "twat", "wanker", "tosser", "bugger",
+    "bollock",
 
-    // sexual / body terms
-    "porn", "porno", "pornography", "sex", "sexy", "nude", "nudes", "naked",
-    "boob", "boobs", "tits", "titties", "penis", "vagina", "pussy", "cock",
-    "cum", "cumshot", "blowjob", "handjob", "anal", "orgasm", "masturbate",
-    "horny", "erotic", "fetish", "dildo", "milf", "rape", "rapist", "molest",
-    "pedo", "pedophile", "incest", "hooker", "prostitute", "escort", "nigga",
+    // Sexual / explicit terms
+    "porn", "porno", "pornography", "sex", "sexy",
+    "nude", "nudes", "naked", "boob", "boobs",
+    "tits", "titties", "penis", "vagina", "pussy",
+    "cock", "cum", "cumshot", "blowjob", "handjob",
+    "anal", "orgasm", "masturbate", "horny", "erotic",
+    "fetish", "dildo", "milf", "rape", "rapist",
+    "molest", "pedo", "pedophile", "incest",
+    "hooker", "prostitute", "escort",
 
-    // private body parts (anatomical + slang)
-    "breast", "breasts", "nipple", "nipples", "areola", "cleavage",
-    "butt", "butthole", "buttocks", "anus", "rectum", "asshole", "arsehole",
-    "testicle", "testicles", "testes", "balls", "ballsack", "nutsack", "scrotum",
-    "genital", "genitals", "genitalia", "groin", "crotch", "privates",
-    "vagina", "vaginas", "vaginal", "vaginae", "vageen", "vajina", "vjj",
-    "pussy", "pussys", "puss", "snatch", "punani", "cooter", "twat", "gash",
-    "vulva", "labia", "clitoris", "clit", "vag", "vajayjay", "cooch", "coochie",
-    "muff", "penis", "dong", "schlong", "wiener", "willy", "foreskin",
-    "boner", "erection", "semen", "sperm", "bumhole", "pubes", "pubic",
-    "dick", "dicks", "cocks", "pussies", "tit", "knockers", "jugs", "rack",
+    // Private body parts
+    "breast", "breasts", "nipple", "nipples", "areola",
+    "cleavage", "butt", "butthole", "buttocks", "anus",
+    "rectum", "testicle", "testicles", "testes", "balls",
+    "ballsack", "nutsack", "scrotum", "genital",
+    "genitals", "genitalia", "groin", "crotch", "privates",
+    "vaginas", "vaginal", "vaginae", "vageen", "vajina",
+    "vjj", "pussys", "puss", "snatch", "punani", "cooter",
+    "gash", "vulva", "labia", "clitoris", "clit", "vag",
+    "vajayjay", "cooch", "coochie", "muff", "dong",
+    "schlong", "wiener", "willy", "foreskin", "boner",
+    "erection", "semen", "sperm", "bumhole", "pubes",
+    "pubic", "dicks", "cocks", "pussies", "tit",
+    "knockers", "jugs", "rack",
 
-    // insults
-    "idiot", "moron", "imbecile", "retard", "retarded", "stupid", "dumbass",
-    "dumbo", "loser", "scumbag", "scum", "trash", "pervert", "creep", "freak",
+    // Insults
+    "idiot", "moron", "imbecile", "retard", "retarded",
+    "stupid", "dumbass", "dumbo", "loser", "scumbag",
+    "scum", "trash", "pervert", "creep", "freak",
     "lunatic", "psycho", "bimbo", "cow", "pig", "dog",
 
-    // slurs (filtered for community safety)
-    "nigger", "nigga", "faggot", "fag", "dyke", "tranny", "spic", "chink",
-    "gook", "kike", "wetback", "coon", "paki", "raghead", "towelhead",
-    "cracker", "honky", "beaner", "retard", "slope", "negro",
+    // Slurs / discriminatory language
+    "nigger", "nigga", "faggot", "fag", "dyke",
+    "tranny", "spic", "chink", "gook", "kike",
+    "wetback", "coon", "paki", "raghead", "towelhead",
+    "cracker", "honky", "beaner", "slope", "negro",
 
-    // violence / threats
-    "kill", "kills", "killed", "killing", "killer", "kill yourself", "kill you",
-    "kill him", "kill her", "kill them", "kys", "murder", "murderer", "murdered",
-    "stab", "stabbed", "stabbing", "shoot", "shot", "shooting", "shooter",
-    "shoot you", "stab you", "gun", "guns", "rifle", "pistol", "knife", "knives",
-    "sword", "bomb", "bombing", "explode", "explosion", "grenade", "terrorist",
-    "terrorism", "massacre", "slaughter", "behead", "strangle", "choke", "hang yourself",
-    "suicide", "die", "go die", "drop dead", "rot in hell", "beat you", "beat up",
-    "punch", "assault", "attack", "abuse", "abuser", "torture", "lynch", "genocide",
-    "hostage", "kidnap", "kidnapped", "kidnapper", "abduct", "hitman", "bloodbath",
-    "gore", "acid attack", "burn you", "hurt you", "hurt her", "break your legs", "watch your back", "get you killed",
+    // Violence / threats
+    "kill", "kills", "killed", "killing", "killer",
+    "kill yourself", "kill you", "kill him", "kill her",
+    "kill them", "kys", "murder", "murderer", "murdered",
+    "stab", "stabbed", "stabbing", "shoot", "shot",
+    "shooting", "shooter", "shoot you", "stab you",
+    "gun", "guns", "rifle", "pistol", "knife", "knives",
+    "sword", "bomb", "bombing", "explode", "explosion",
+    "grenade", "terrorist", "terrorism", "massacre",
+    "slaughter", "behead", "strangle", "choke",
+    "hang yourself", "suicide", "die", "go die",
+    "drop dead", "rot in hell", "beat you", "beat up",
+    "punch", "assault", "attack", "abuse", "abuser",
+    "torture", "lynch", "genocide", "hostage", "kidnap",
+    "kidnapped", "kidnapper", "abduct", "hitman",
+    "bloodbath", "gore", "acid attack", "burn you",
+    "hurt you", "hurt her", "break your legs",
+    "watch your back", "get you killed",
 
-    // common abbreviations / obfuscations
-    "wtf", "stfu", "gtfo", "lmfao", "fml", "af", "sob", "pos", "mf", "mofo",
-    "sh1t", "f4ck", "fuxk", "b1tch", "a55", "a$$", "d1ck", "c0ck", "p0rn",
+    // Common abbreviations / obfuscations
+    "wtf", "stfu", "gtfo", "lmfao", "fml", "af",
+    "sob", "pos", "mf", "mofo", "sh1t", "f4ck",
+    "fuxk", "b1tch", "a55", "a$$", "d1ck",
+    "c0ck", "p0rn",
   ];
 
-  // Escape special regex characters
-  const escapeRegex = (word) =>
+  const FILTER_SETTINGS = {
+    profanity: true,
+    email: false,
+    phoneNumber: false,
+  };
+
+
+  // 1. ESCAPE REGEX SPECIAL CHARACTERS
+  const escapeRegex = (word = "") =>
     word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 
-  // 1. PROFANITY FILTER
-  // ====================
+  // 2. NORMALIZE TEXT
+  const normalizeProfanityText = (value = "") => {
+    return value
+      .toLowerCase()
+      .replace(/[@]/g, "a")
+      .replace(/[!1|]/g, "i")
+      .replace(/[0]/g, "o")
+      .replace(/[3]/g, "e")
+      .replace(/[4]/g, "a")
+      .replace(/[5$]/g, "s")
+      .replace(/[7]/g, "t")
+      .replace(/[^a-z0-9]/g, "");
+  };
 
-  
-const sanitizeProfanity = (value = "") => {
-  if (!value) return "";
 
-  let sanitized = value;
+  // 3. PROFANITY FILTER
 
-  // Normalize bad words for comparison
-  const normalizedBadWords = new Set(
-    BAD_WORDS.map((word) =>
-      normalizeProfanityText(word)
-    )
-  );
+  const sanitizeProfanity = (value = "") => {
+    if (!value) return "";
 
-  // Check only completed words (space or punctuation).
-  // Do not check the word currently being typed.
-  sanitized = sanitized.replace(
-    /[a-zA-Z0-9@!|$]+/g,
-    (word, offset, fullText) => {
+    let sanitized = value;
 
-      const nextChar = fullText[offset + word.length];
+    // Normalize bad words for comparison
+    const normalizedBadWords = new Set(
+      BAD_WORDS.map((word) =>
+        normalizeProfanityText(word)
+      )
+    );
 
-      // If the word is at the end of input,
-      // allow the user to continue typing.
-      if (!nextChar) return word;
+    // Check only completed words (space or punctuation).
+    // Do not check the word currently being typed.
+    sanitized = sanitized.replace(
+      /[a-zA-Z0-9@!|$]+/g,
+      (word, offset, fullText) => {
 
-      // Only validate when a word is completed
-      if (/[a-zA-Z0-9]/.test(nextChar)) {
-        return word;
+        const nextChar = fullText[offset + word.length];
+
+        // If the word is at the end of input,
+        // allow the user to continue typing.
+        if (!nextChar) return word;
+
+        // Only validate when a word is completed
+        if (/[a-zA-Z0-9]/.test(nextChar)) {
+          return word;
+        }
+
+        const normalized =
+          normalizeProfanityText(word);
+
+        return normalizedBadWords.has(normalized)
+          ? ""
+          : word;
       }
+    );
 
-      const normalized =
-        normalizeProfanityText(word);
-
-      return normalizedBadWords.has(normalized)
-        ? ""
-        : word;
-    }
-  );
-
-  // Clean extra spaces
-  return sanitized
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n");
-};
-
-
-  // 2. EMAIL FILTER
-  // ===============
-
-  const sanitizeEmail = (value) => {
-    if (!value) return "";
-
-    const emailRegex =
-      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-
-    return value.replace(emailRegex, "");
+    // Clean extra spaces
+    return sanitized
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n");
   };
 
 
-  // 3. PHONE NUMBER FILTER
-  // =======================
-
-  const sanitizePhoneNumber = (value) => {
+  // 4. EMAIL FILTER
+  const sanitizeEmail = (value = "") => {
     if (!value) return "";
 
-    // Remove complete 10-digit numbers
-    return value.replace(/\d{10}/g, "");
+    return value.replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      ""
+    );
   };
-  // 4. COMBINED SANITIZATION
-  // =========================
 
-  const sanitizeNotes = (value) => {
+
+  // 5. PHONE NUMBER FILTER
+  const sanitizePhoneNumber = (value = "") => {
+    if (!value) return "";
+
+    return value.replace(
+      /(?<!\d)(?:\+?\d[\s().-]*){10,}(?!\d)/g,
+      (match) => {
+        const digits = match.replace(/\D/g, "");
+
+        return digits.length >= 10 ? "" : match;
+      }
+    );
+  };
+
+
+  // 6. COMBINED SANITIZATION
+  const sanitizeNotes = (value = "") => {
     if (!value) return "";
 
     let sanitized = value;
@@ -1168,6 +1203,7 @@ const sanitizeProfanity = (value = "") => {
 
     return sanitized;
   };
+
 
   const formatTime12Hour = (time) => {
     if (!time) return "";
@@ -1682,25 +1718,31 @@ const sanitizeProfanity = (value = "") => {
 
               <Box>
                 <Typography sx={labelSx}>Category</Typography>
+
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                   {OFFER_CATEGORIES.map((c) => (
                     <ChipToggle
                       key={c}
                       label={c}
                       active={offerForm.category === c}
+                      disabled={Boolean(requestRide)}
                       onClick={() => updateOffer("category", c)}
                     />
                   ))}
                 </Box>
+
                 {offerForm.category === "Other" && (
                   <TextField
-                    fullWidth size={inputSize}
+                    fullWidth
+                    size={inputSize}
                     placeholder="Describe your category"
                     value={offerForm.customCategory}
+                    disabled={Boolean(requestRide)}
                     onChange={(e) => updateOffer("customCategory", e.target.value)}
                     sx={{ ...tfSx, mt: 1.5 }}
                   />
                 )}
+
                 {showErrors && errors.category && (
                   <Typography sx={errTextSx}>{errors.category}</Typography>
                 )}

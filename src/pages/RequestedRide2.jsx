@@ -34,9 +34,13 @@ import { useRide } from "../context/RideContext";
 // ★ ADDED: Import ChatModal
 import ChatModal from "./ChatModal";
 import ProtectedAvatar from "../components/ProtectedAvatar.jsx";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
 
 /* ───────────── Design tokens (same as RideCard) ───────────── */
-const FONT = '"DM Sans", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
+const FONT =
+    '"DM Sans", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
 
 const FS = {
     route: { xs: 11, sm: 12, md: 13, lg: 14 },
@@ -54,6 +58,7 @@ const CHIP = {
     amber: { bg: "#F5DDB3", color: "#7A4200" },
     red: { bg: "#F7C8C3", color: "#A82219" },
     info: { bg: "#C6DDF5", color: "#0B54A8" },
+    pink: { bg: "#F8D7E8", color: "#9C285D" },
 };
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
@@ -188,7 +193,7 @@ const RequestRide = () => {
         );
 
     const patchCancel = (id, type) =>
-        axios.patch(`${Api}/bookride/${id}/status?type=${type}`,{
+        axios.patch(`${Api}/bookride/${id}/status?type=${type}`, {
             status: "CANCELLED",
             cancelledBy: user?.id,
             cancelledAt: new Date().toISOString(),
@@ -275,9 +280,12 @@ const RequestRide = () => {
             "Saathi User";
         const initials = `${creator.firstName?.[0] || ""}${creator.lastName?.[0] || ""}`.toUpperCase();
 
-        console.log(ride, 'ride')
+        const approvedUser = request?.approvedSeats > 0;
+
         const routeFrom = isFlight ? ride.fromAirport || ride.fromPublic : ride.fromPublic;
         const routeTo = isFlight ? ride.toAirport || ride.destinationPublic : ride.destinationPublic;
+
+        // console.log("Ride ===> ,", request);
 
         const dateObj = ride.startTime ? new Date(ride.startTime) : null;
         const dateStr = dateObj
@@ -307,9 +315,88 @@ const RequestRide = () => {
             .filter(Boolean)
             .join(" · ");
 
-        const chips = ride.modeOfTravel
-            ? [{ label: ride.modeOfTravel, ...CHIP.blue }]
-            : [];
+        const durationText =
+            ride?.duration != null
+                ? ride.duration >= 60
+                    ? `${Math.floor(ride.duration / 60)} hr ${ride.duration % 60} min`
+                    : `${ride.duration} min`
+                : null;
+
+        const totalSeat = ride?.totalSeats;
+
+        const availableSeats = Math.max(0, Number(ride?.availableSeats) || 0);
+
+        const noSeats = availableSeats === 0;
+
+        const chips = [];
+
+        if (isFlight) {
+            chips.push({ label: "Flight companion", ...CHIP.blue });
+
+            if (ride.airlineName) {
+                chips.push({ label: ride.airlineName, ...CHIP.slate });
+            }
+
+            if (ride.flightNumber) {
+                chips.push({
+                    label: `Flight ${ride.flightNumber}`,
+                    ...CHIP.slate,
+                });
+            }
+        } else {
+            if (ride.kind === "offer") {
+                chips.push({ label: "Offer", ...CHIP.green });
+            } else if (ride.kind === "request") {
+                chips.push({ label: "Request", ...CHIP.amber });
+            }
+
+            if (ride.modeOfTravel) {
+                chips.push({ label: ride.modeOfTravel, ...CHIP.blue });
+            }
+
+            if (ride.category) {
+                chips.push({ label: ride.category, ...CHIP.blue });
+            }
+
+            if (ride.womenOnly === true) {
+                chips.push({ label: "Women riders only", ...CHIP.pink });
+            }
+
+            if (ride.childFriendly === true) {
+                chips.push({ label: "Child Friendly", ...CHIP.amber });
+            }
+
+            if (Number(ride.costPerSeat) === 0) {
+                chips.push({ label: "Free", ...CHIP.green });
+            } else if (Number(ride.costPerSeat) > 0) {
+                chips.push({
+                    label: `Cost share $${ride.costPerSeat}`,
+                    ...CHIP.green,
+                });
+            }
+
+            if (!noSeats) {
+                chips.push({
+                    label: `${availableSeats} seat${availableSeats > 1 ? "s" : ""}${totalSeat ? ` of ${totalSeat}` : ""}`,
+                    ...CHIP.slate,
+                });
+            }
+
+            if (
+                ride.luggageSpace &&
+                ride.luggageSpace.trim().toLowerCase() !== "none"
+            ) {
+                chips.push({
+                    label: ride.luggageSpace,
+                    ...CHIP.blue,
+                });
+            }
+        }
+
+        if (durationText) {
+            chips.push({ label: durationText, ...CHIP.slate });
+        }
+
         const statusItems = getStatusChips(request);
 
         const showMenu =
@@ -319,6 +406,188 @@ const RequestRide = () => {
                 ride?.travelStatus !== "CANCELLED" &&
                 ride?.travelStatus !== "Cancelled" &&
                 new Date() <= new Date(ride?.startTime));
+
+
+        const TrustLine = ({
+            invitedBy,
+            ridesGiven,
+            rating,
+            reviewCount,
+        }) => {
+            return (
+                <Box
+                    sx={{
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: { xs: 0.35, sm: 0.5 },
+                        // px: { xs: 0.5, sm: 0.8 },
+                        py: 0.4,
+                        width: "fit-content",
+                        maxWidth: "100%",
+                        minWidth: 0,
+                        overflow: "hidden",
+                        borderRadius: 2,
+                    }}
+                >
+                    {/* Trust / Invitation */}
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 0.4,
+                            flexShrink: 0,
+                        }}
+                    >
+                        <ShieldOutlinedIcon
+                            sx={{
+                                fontSize: {
+                                    xs: 11,
+                                    sm: 12,
+                                    md: 13,
+                                },
+                                color: "#39834D",
+                                flexShrink: 0,
+                            }}
+                        />
+
+                        <Typography
+                            sx={{
+                                fontSize: {
+                                    xs: "0.57rem",
+                                    sm: "0.62rem",
+                                    md: "0.68rem",
+                                },
+                                fontWeight: 600,
+                                color: "#327447",
+                                whiteSpace: "nowrap",
+                                lineHeight: 1.3,
+                            }}
+                        >
+                            {request?.requestedBy?.referredBy
+                                ? `Invited by ${invitedBy}`
+                                : "Founding Member"}
+                        </Typography>
+                    </Box>
+
+                    {/* Separator */}
+                    <Typography
+                        sx={{
+                            fontSize: {
+                                xs: "0.58rem",
+                                sm: "0.65rem",
+                            },
+                            color: "#A0A8B0",
+                            flexShrink: 0,
+                        }}
+                    >
+                        ·
+                    </Typography>
+                    {/* Ride and Rating details */}
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            flexWrap: "nowrap",
+                            gap: { xs: 0.5, sm: 0.8 },
+                            flexShrink: 0,
+                        }}
+                    >
+                        {/* Rides */}
+                        <Box
+                            sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.3,
+                                flexShrink: 0,
+                            }}
+                        >
+                            <DirectionsCarOutlinedIcon
+                                sx={{
+                                    fontSize: {
+                                        xs: 11,
+                                        sm: 12,
+                                        md: 13,
+                                    },
+                                    color: "#64748B",
+                                }}
+                            />
+
+                            <Typography
+                                sx={{
+                                    fontSize: {
+                                        xs: "0.57rem",
+                                        sm: "0.62rem",
+                                        md: "0.68rem",
+                                    },
+                                    color: "#64748B",
+                                    whiteSpace: "nowrap",
+                                    lineHeight: 1.3,
+                                }}
+                            >
+                                {ridesGiven === "New Member"
+                                    ? "New Member"
+                                    : `${ridesGiven} rides taken & given`}
+                            </Typography>
+                        </Box>
+
+                        <Typography
+                            sx={{
+                                fontSize: {
+                                    xs: "0.58rem",
+                                    sm: "0.65rem",
+                                },
+                                color: "#A0A8B0",
+                                flexShrink: 0,
+                            }}
+                        >
+                            ·
+                        </Typography>
+
+                        {/* Rating */}
+                        <Box
+                            sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.2,
+                                flexShrink: 0,
+                            }}
+                        >
+                            <StarRoundedIcon
+                                sx={{
+                                    fontSize: {
+                                        xs: 11,
+                                        sm: 12,
+                                        md: 13,
+                                    },
+                                    color: "#D69A19",
+                                }}
+                            />
+
+                            <Typography
+                                sx={{
+                                    fontSize: {
+                                        xs: "0.57rem",
+                                        sm: "0.62rem",
+                                        md: "0.68rem",
+                                    },
+                                    fontWeight: 600,
+                                    color: "#8A6515",
+                                    whiteSpace: "nowrap",
+                                    lineHeight: 1.3,
+                                }}
+                            >
+                                {Number(rating) > 0 && Number(reviewCount) > 0
+                                    ? `${Number(rating).toFixed(1)} (${reviewCount})`
+                                    : "No Rating Yet"}
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Box>
+            );
+        };
+
 
         return (
             <Box
@@ -391,10 +660,15 @@ const RequestRide = () => {
                                 wordBreak: "break-word",
                             }}
                         >
-                            {`${routeFrom || "—"} → ${routeTo || "—"}`}
+                            {/* {`${routeFrom || "—"} → ${routeTo || "—"}`} */}
+                            {`${approvedUser
+                                ? ride?.from
+                                : ride?.fromPublic} → ${approvedUser
+                                    ? ride?.destination
+                                    : ride?.destinationPublic}`}
                         </Typography>
 
-                        <Typography
+                        {/* <Typography
                             noWrap
                             sx={{
                                 fontFamily: FONT,
@@ -403,22 +677,31 @@ const RequestRide = () => {
                             }}
                         >
                             {subtitle}
-                        </Typography>
-
+                        </Typography> */}
+                        <TrustLine
+                            invitedBy={request?.requestedBy?.referredBy?.firstName + " " + request?.requestedBy?.referredBy?.lastName}
+                            ridesGiven={
+                                (request?.rideId?.createdBy?.completedRideCount || 0) > 0
+                                    ? request?.rideId?.createdBy?.completedRideCount
+                                    : "New Member"
+                            }
+                            rating={Number(request?.rideId?.createdBy?.ratingAvg || 0).toFixed(1)}
+                            reviewCount={request?.rideId?.createdBy?.ratingCount || 0}
+                        />
                         <Box
                             sx={{
                                 display: "flex",
-                                flexWrap: "wrap",
                                 alignItems: "center",
-                                mt: 0.5,
-                                gap: { xs: 0.55, md: 0.85 },
-                                width: "100%",
+                                flexWrap: "wrap",
+                                gap: { xs: 0.5, sm: 0.75 },
                                 minWidth: 0,
+                                width: "100%",
+                                // mt: { xs: 0.5, sm: 1 }
                             }}
                         >
-                            {chips.map((chip) => (
+                            {chips.map((chip, index) => (
                                 <Chip
-                                    key={chip.label}
+                                    key={`${chip.label}-${index}`}
                                     label={chip.label}
                                     size="small"
                                     sx={{
@@ -432,6 +715,7 @@ const RequestRide = () => {
                                         fontFamily: FONT,
                                         fontSize: FS.chip,
                                         fontWeight: 500,
+
                                         "& .MuiChip-label": {
                                             display: "block",
                                             minWidth: 0,
@@ -444,7 +728,6 @@ const RequestRide = () => {
                                 />
                             ))}
                         </Box>
-
                         {/* Status – separate row below the info chips */}
                         <Box
                             sx={{
@@ -621,6 +904,7 @@ const RequestRide = () => {
                     <RideDetailsModal
                         onClose={() => setSelectedRideDetails(null)}
                         ride={selectedRideDetails.rideId}
+                        nameRequest={selectedRideDetails}
                     />
                 )}
 

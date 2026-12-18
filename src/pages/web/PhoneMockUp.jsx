@@ -132,7 +132,7 @@ export default function PhoneMockup() {
                   fontSize: 10,
                 }}
               >
-                A
+                S
               </Avatar>
 
               <Typography
@@ -143,7 +143,7 @@ export default function PhoneMockup() {
                   flexGrow: 1,
                 }}
               >
-                Hello, Arjun
+                Hello, Sakthivel
               </Typography>
 
               <ChevronRightRoundedIcon
@@ -279,8 +279,8 @@ export default function PhoneMockup() {
                   },
                 }}
               >
-                <Avatar sx={{ bgcolor: '#F6B78E' }}>R</Avatar>
-                <Avatar sx={{ bgcolor: '#8EC6F6' }}>P</Avatar>
+                <Avatar sx={{ bgcolor: '#F6B78E' }}>A</Avatar>
+                <Avatar sx={{ bgcolor: '#8EC6F6' }}>S</Avatar>
                 <Avatar sx={{ bgcolor: '#B7E0A6' }}>S</Avatar>
               </AvatarGroup>
             </Stack>

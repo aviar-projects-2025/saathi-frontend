@@ -155,7 +155,7 @@ export function NotificationProvider({ children }) {
       // console.log("📨 [NOTIFICATIONS] SOCKET received:", incoming.type, "id =", id);
 
       if (id && handledRealtimeIds.current.has(id)) {
-        console.log("⏭️ [NOTIFICATIONS] duplicate ignored:", id);
+        // console.log("⏭️ [NOTIFICATIONS] duplicate ignored:", id);
         return;
       }
       if (id) handledRealtimeIds.current.add(id);
@@ -182,7 +182,7 @@ export function NotificationProvider({ children }) {
         playNotificationSound();
         const message = incoming.message || incoming.title;
         if (message) {
-          toast.info(message, { toastId: id || undefined, autoClose: 4500 } , toasts);
+          toast.info(message, { toastId: id || undefined, autoClose: 4500 }, toasts);
         }
       }
     },
