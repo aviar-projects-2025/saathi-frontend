@@ -1360,7 +1360,7 @@ export default function FindRides() {
 
               <Box sx={{ mt: 2, p: { xs: 1.25, sm: 1.75 }, borderRadius: 2, bgcolor: "#EAF3FB", border: "1px solid #CFE2F3" }}>
                 <Typography sx={{ fontSize: { xs: 11.5, sm: 12.5 }, color: "#1A3E8A", lineHeight: 1.55 }}>
-                  Cards show city or airport only. The exact pickup address and phone number are shared after the driver accepts your request.
+                  Cards show city or airport only. The exact pickup address will be shared after the driver accepts your request.
                 </Typography>
               </Box>
             </Box>

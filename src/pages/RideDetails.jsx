@@ -46,6 +46,8 @@ import FemaleIcon from "@mui/icons-material/Female";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Api from "../Api";
+import { useUser } from "../context/userConetext.jsx";
+import { useRide } from "../context/RideContext";
 import ProtectedAvatar from "../components/ProtectedAvatar";
 import { formatDate } from "../utils/formatDate";
 import { derivePublicLocationLabel } from "../utils/location";
@@ -95,8 +97,24 @@ const requestVisual = (request) => {
   return { label: "", color: "transparent", bg: "transparent" };
 };
 
-const formFrom = (ride) => ride?.from || "—";
-const formTo = (ride) => ride?.destination || "—";
+const getId = (value) =>
+  value && typeof value === "object" ? value._id || value.id : value;
+
+const sameId = (first, second) =>
+  Boolean(first && second) && String(first) === String(second);
+
+const isApprovedRequest = (request) =>
+  ["ACCEPTED", "APPROVED"].includes(String(request?.status || "").toUpperCase());
+
+const getPublicRoute = (ride) => {
+  const isFlight = ride?.modeOfTravel === "Flight";
+  return {
+    from: (isFlight && ride?.fromAirport) ||
+      ride?.fromPublic || derivePublicLocationLabel(ride?.from) || "—",
+    to: (isFlight && ride?.toAirport) ||
+      ride?.destinationPublic || derivePublicLocationLabel(ride?.destination) || "—",
+  };
+};
 
 function Perforation() {
   return (
@@ -573,14 +591,101 @@ export default function RideDetailsModal({
   const isRideFinished = ["Started", "Completed", "Cancelled", "Expired"].includes(ride?.travelStatus);
   const pendingMember = requests.flatMap((item) => item?.pendingMembers || []);
 
-  const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
-  const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
-  const hasProposal = Boolean(ride?.helpProposalId);
-  // console.log(viewerIsAcceptedPassenger, 'viewerIsAcceptedPassenger')
-  const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
+  // const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
+  // const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
+  // const hasProposal = Boolean(ride?.helpProposalId);
+  // // console.log(viewerIsAcceptedPassenger, 'viewerIsAcceptedPassenger')
+  // const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
 
-  const displayFrom = canSeePrivate ? ride?.from : ride?.fromPublic || derivePublicLocationLabel(ride?.from);
-  const displayTo = canSeePrivate ? ride?.destination : ride?.destinationPublic || derivePublicLocationLabel(ride?.destination);
+  const token = localStorage.getItem("token");
+  let storedUser = null;
+  try {
+    storedUser = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    // Fall back to the current user from context if storage is invalid.
+  }
+
+  const currentUserId = getId(currentUser) || getId(user) || getId(storedUser);
+  const rideId = getId(ride);
+  const isOwner = sameId(getId(ride?.createdBy), currentUserId);
+  const isHelper = sameId(getId(ride?.actualDriver), currentUserId);
+  const hasProposal = Boolean(ride?.helpProposalId);
+
+  // Fetch the same requester-owned booking list used by RideCard2.
+  useEffect(() => {
+    setRequestedRideLookup(null);
+    if (!token || !currentUserId || !rideId || isOwner) return;
+
+    let active = true;
+    const controller = new AbortController();
+
+    const fetchMyRequestedRides = async () => {
+      try {
+        const res = await axios.get(`${Api}/bookride/${currentUserId}`, {
+          params: { type: "requested" },
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+
+        if (!active) return;
+        const list = res.data?.success && Array.isArray(res.data.data)
+          ? res.data.data
+          : [];
+
+        setRequestedRideLookup({
+          currentUserId, rideId, token, refreshRide, list,
+        });
+      } catch (error) {
+        if (!active || controller.signal.aborted) return;
+        // Fail closed: public labels only if approval cannot be verified.
+        console.warn("Unable to fetch requested rides:", error.message);
+      }
+    };
+
+    fetchMyRequestedRides();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [token, currentUserId, rideId, refreshRide, isOwner]);
+
+  // Never reuse another ride's or another viewer's approval.
+  const myRequestedRides =
+    requestedRideLookup &&
+      sameId(requestedRideLookup.currentUserId, currentUserId) &&
+      sameId(requestedRideLookup.rideId, rideId) &&
+      requestedRideLookup.token === token &&
+      requestedRideLookup.refreshRide === refreshRide
+      ? requestedRideLookup.list
+      : [];
+
+  const myRequest = myRequestedRides.find((request) =>
+    sameId(getId(request?.rideId), rideId) &&
+    (!request?.requestedBy || sameId(getId(request.requestedBy), currentUserId)) &&
+    isApprovedRequest(request)
+  );
+
+  const canSeePrivate = Boolean(token && (isOwner || myRequest));
+  const approvedRide =
+    myRequest?.rideId && typeof myRequest.rideId === "object"
+      ? myRequest.rideId
+      : null;
+
+  const publicRoute = getPublicRoute(ride);
+
+  // Approved bookings may contain a populated ride with the full addresses.
+  const displayFrom = canSeePrivate
+    ? approvedRide?.from || ride?.from || publicRoute.from
+    : publicRoute.from;
+
+  const displayTo = canSeePrivate
+    ? approvedRide?.destination || ride?.destination || publicRoute.to
+    : publicRoute.to;
+
+  const exactPickup = canSeePrivate
+    ? approvedRide?.exactPickup || ride?.exactPickup
+    : undefined;
 
   const dateLabel = formatDate(ride?.startTime) || "—";
   const startDayjs = dayjs(ride?.startTime);
@@ -731,9 +836,9 @@ export default function RideDetailsModal({
           </Box>
         )}
 
-        {canSeePrivate && ride?.exactPickup && (
+        {canSeePrivate && exactPickup && (
           <Box sx={{ width: "100%", mt: 2 }}>
-            <Field icon={PhoneIcon} label="Exact pickup address (private)" value={ride.exactPickup} span />
+            <Field icon={PhoneIcon} label="Exact pickup address (private)" value={exactPickup} span />
           </Box>
         )}
       </DialogContent>
@@ -741,8 +846,8 @@ export default function RideDetailsModal({
       {/* ★ NEW footer — Edit, Un-match, Cancel (owner or helper), all hidden after start */}
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, px: { xs: 2.5, sm: 4 }, py: { xs: 2, sm: 2.5 }, borderTop: `1px solid ${TOKENS.line}` }}>
         {(() => {
-          const canCancelWhole = !isRideFinished && (isOwner || (hasProposal && isHelper));
-          const canUnmatch = !isRideFinished && hasProposal && (isOwner || isHelper);
+          const canCancelWhole = typeof onDelete === "function" && !isRideFinished && (isOwner || (hasProposal && isHelper));
+          const canUnmatch = typeof onUnmatchMatchedRide === "function" && !isRideFinished && hasProposal && (isOwner || isHelper);
           return (
             <>
               {(!pendingMember || pendingMember.length === 0) &&
