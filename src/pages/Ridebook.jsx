@@ -522,7 +522,7 @@ export default function Ridebook({
     memberSince,
   }) => {
 
-    console.log(memberSince, 'memberSince')
+    // console.log(memberSince, 'memberSince')
 
     const textStyle = {
       fontSize: {
@@ -777,7 +777,7 @@ export default function Ridebook({
              
             /> */}
 
-              {console.log(ride, 'ridee')}
+              {/* {console.log(ride, 'ridee')} */}
 
               <TrustLine
                 invitedBy={ride?.createdBy?.referredBy?.firstName + " " + ride?.createdBy?.referredBy?.lastName}

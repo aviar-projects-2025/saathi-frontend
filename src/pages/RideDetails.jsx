@@ -558,7 +558,7 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
 export default function RideDetailsModal({
   ride, requests = [], isCurrentRide, setPendingMembers, showEdit, user, showDelete, isOffer, isAccepted,
   onEdit, onDelete, onClose, onRequestUpdated, onApprove = () => { }, onReject = () => { },
-  approveLoading, rejectLoading, viewerIsAcceptedPassenger,
+  approveLoading, rejectLoading, viewerIsAcceptedPassenger, nameRequest,
   onUnmatchMatchedRide,   /* ★ NEW */
 }) {
   const theme = useTheme();
@@ -576,7 +576,7 @@ export default function RideDetailsModal({
   const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
   const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
   const hasProposal = Boolean(ride?.helpProposalId);
-  console.log(viewerIsAcceptedPassenger,'viewerIsAcceptedPassenger')
+  // console.log(viewerIsAcceptedPassenger, 'viewerIsAcceptedPassenger')
   const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
 
   const displayFrom = canSeePrivate ? ride?.from : ride?.fromPublic || derivePublicLocationLabel(ride?.from);
@@ -590,8 +590,10 @@ export default function RideDetailsModal({
   const TravelIcon = travelIcons[ride?.modeOfTravel] || DirectionsCarIcon;
   const pendingCount = requests.filter((r) => r?.status?.toUpperCase() === "PENDING").length;
 
-  console.log("Ride ", ride);
-  console.log(user, "Current User");
+  const fullName = nameRequest?.approvedSeats;
+
+  // console.log("Ride ===> ", fullName);
+  // console.log("Request ===> ", requests);
 
   return (
     <Dialog open onClose={(event, reason) => { if (reason === "backdropClick") return; onClose(); }} fullWidth maxWidth="sm" fullScreen={isXs}
@@ -609,7 +611,10 @@ export default function RideDetailsModal({
           <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
             <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>FROM</Typography>
             <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "left", overflowWrap: "anywhere", minWidth: 0 }}>
-              {displayFrom || "—"}
+              {/* {displayFrom || "—"} */}
+              {fullName
+                ? (isOffer ? ride?.fromPublic : ride?.from)
+                : (isOffer ? ride?.from : ride?.fromPublic) || "—"}
             </Typography>
           </Box>
 
@@ -624,7 +629,10 @@ export default function RideDetailsModal({
           <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>TO</Typography>
             <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>
-              {displayTo || "—"}
+              {/* {displayTo || "—"} */}
+              {fullName
+                ? (isOffer ? ride?.destinationPublic : ride?.destination)
+                : (isOffer ? ride?.destination : ride?.destinationPublic) || "—"}
             </Typography>
           </Box>
         </Box>
@@ -690,10 +698,10 @@ export default function RideDetailsModal({
           {ride && <Field icon={AttachMoneyIcon} label="Cost Per Seat" value={ride.costPerSeat == null ? "Free" : `$ ${ride.costPerSeat}`} />}
           {ride?.category && <Field icon={CategoryIcon} label="Category" value={ride.category} />}
           {ride?.luggageSpace && <Field icon={LuggageIcon} label="Luggage Space" value={ride.luggageSpace === "None" ? "No luggage Space" : ride.luggageSpace} />}
-          {ride?.childFriendly != null && <Field icon={ChildCareIcon} label="Child Friendly" value={ride.childFriendly ? "Yes" : "No"} />}
-          {ride?.womenOnly != null && <Field icon={FemaleIcon} label="Women Only" value={ride.womenOnly ? "Yes" : "No"} />}
-          {ride?.recurringRide != null && <Field icon={CalendarTodayIcon} label="Recurring Ride" value={ride.recurringRide ? "Yes" : "No"} />}
-          {ride?.confirmCostSharing != null && <Field icon={CheckCircleIcon} label="Cost Sharing Confirmed" value={ride.confirmCostSharing ? "Yes" : "No"} />}
+          {ride?.childFriendly != null && ride?.kind != "request" && <Field icon={ChildCareIcon} label="Child Friendly" value={ride.childFriendly ? "Yes" : "No"} />}
+          {ride?.womenOnly != null && ride?.kind != "request" && <Field icon={FemaleIcon} label="Women Only" value={ride.womenOnly ? "Yes" : "No"} />}
+          {ride?.recurringRide != null && ride?.kind != "request" && <Field icon={CalendarTodayIcon} label="Recurring Ride" value={ride.recurringRide ? "Yes" : "No"} />}
+          {ride?.confirmCostSharing != null && ride?.kind != "request" && <Field icon={CheckCircleIcon} label="Cost Sharing Confirmed" value={ride.confirmCostSharing ? "Yes" : "No"} />}
           {ride?.kind && (
             <Field
               icon={DescriptionIcon}

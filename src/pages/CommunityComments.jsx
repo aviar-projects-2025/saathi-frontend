@@ -273,7 +273,17 @@ const CommentInput = ({ value, onChange, onSend, placeholder, loading }) => (
       maxRows={4}
       size="small"
       value={value}
-      onChange={onChange}
+      onChange={(e) => {
+        const sanitizedValue = sanitizeLive(e.target.value);
+
+        onChange({
+          ...e,
+          target: {
+            ...e.target,
+            value: sanitizedValue,
+          },
+        });
+      }}
       placeholder={placeholder}
       disabled={loading}
       variant="outlined"

@@ -62,7 +62,7 @@ const Discover = () => {
                     verified: rider.isVerified,
                 }));
 
-                console.log(formatted,'formatted')
+                // console.log(formatted,'formatted')
                 setTopMembers(formatted);
             } catch (err) {
                 setError(err.message);
@@ -133,7 +133,7 @@ const Discover = () => {
 
                         {!loading && !error && topMembers.map((member, index) => (
                             <Box key={member.name}>
-                                {console.log(member,'member')}
+                                {/* {console.log(member,'member')} */}
                                 <Box
                                     sx={{
                                         display: "flex",
