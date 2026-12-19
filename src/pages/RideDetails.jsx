@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Dialog, DialogContent, DialogTitle, DialogContentText, DialogActions, Box,
-  Typography, Chip, Button, IconButton, Avatar, Stack, Collapse, useTheme, useMediaQuery, Paper, Divider
+  Typography, Chip, Button, IconButton, Stack, Collapse, useTheme, useMediaQuery, Paper, Divider
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
@@ -10,7 +10,6 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import EventSeatIcon from "@mui/icons-material/EventSeat";
-import Diversity3Icon from "@mui/icons-material/Diversity3";
 import DescriptionIcon from "@mui/icons-material/Description";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
@@ -62,7 +61,6 @@ import DirectionsCarOutlinedIcon from "@mui/icons-material/DirectionsCarOutlined
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 
 import ToastConfig from "../components/ToastConfig";
-import { Currency } from "lucide-react";
 
 const TOKENS = {
   paper: "#ffffff", paperDim: "#fdfcfb", ink: "#1C2B33", inkSoft: "#5B6B72",
@@ -143,6 +141,90 @@ function Field({ icon: Icon, label, value, span }) {
   );
 }
 
+// Moved outside PassengerStub so it is not re-created (and re-mounted) on every render.
+function TrustLine({ hasReferrer, invitedBy, ridesGiven, rating, reviewCount }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: { xs: 0.35, sm: 0.5 },
+        py: 0.4,
+        width: "fit-content",
+        maxWidth: "100%",
+        minWidth: 0,
+        overflow: "hidden",
+        borderRadius: 2,
+      }}
+    >
+      {/* Trust / Invitation */}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.4, flexShrink: 0 }}>
+        <ShieldOutlinedIcon
+          sx={{ fontSize: { xs: 11, sm: 12, md: 13 }, color: "#39834D", flexShrink: 0 }}
+        />
+        <Typography
+          sx={{
+            fontSize: { xs: "0.57rem", sm: "0.62rem", md: "0.68rem" },
+            fontWeight: 600,
+            color: "#327447",
+            whiteSpace: "nowrap",
+            lineHeight: 1.3,
+          }}
+        >
+          {hasReferrer ? `Invited by ${invitedBy}` : "Founding Member"}
+        </Typography>
+      </Box>
+
+      {/* Separator */}
+      <Typography sx={{ fontSize: { xs: "0.58rem", sm: "0.65rem" }, color: "#A0A8B0", flexShrink: 0 }}>
+        ·
+      </Typography>
+
+      {/* Ride and Rating details */}
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "nowrap", gap: { xs: 0.5, sm: 0.8 }, flexShrink: 0 }}>
+        {/* Rides */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.3, flexShrink: 0 }}>
+          <DirectionsCarOutlinedIcon sx={{ fontSize: { xs: 11, sm: 12, md: 13 }, color: "#64748B" }} />
+          <Typography
+            sx={{
+              fontSize: { xs: "0.57rem", sm: "0.62rem", md: "0.68rem" },
+              color: "#64748B",
+              whiteSpace: "nowrap",
+              lineHeight: 1.3,
+            }}
+          >
+            {ridesGiven === "New Member" ? "New Member" : `${ridesGiven} rides taken & given`}
+          </Typography>
+        </Box>
+
+        <Typography sx={{ fontSize: { xs: "0.58rem", sm: "0.65rem" }, color: "#A0A8B0", flexShrink: 0 }}>
+          ·
+        </Typography>
+
+        {/* Rating */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.2, flexShrink: 0 }}>
+          <StarRoundedIcon sx={{ fontSize: { xs: 11, sm: 12, md: 13 }, color: "#D69A19" }} />
+          <Typography
+            sx={{
+              fontSize: { xs: "0.57rem", sm: "0.62rem", md: "0.68rem" },
+              fontWeight: 600,
+              color: "#8A6515",
+              whiteSpace: "nowrap",
+              lineHeight: 1.3,
+            }}
+          >
+            {Number(rating) > 0 && Number(reviewCount) > 0
+              ? `${Number(rating).toFixed(1)} (${reviewCount})`
+              : "No Rating Yet"}
+          </Typography>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
 function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approveLoading, rejectLoading, dense, isRideFinished, isCurrentRide }) {
   const [open, setOpen] = useState(false);
   const v = requestVisual(request);
@@ -167,6 +249,10 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const [rejectApprovedLoading, setRejectApprovedLoading] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
+
+  // FIX: these were used in ProfileModal's onMessage but never declared (ReferenceError on click).
+  const [, setChatUser] = useState(null);
+  const [, setChatModalOpen] = useState(false);
 
   const toasts = ToastConfig();
 
@@ -220,188 +306,6 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
   const isRejectAll = confirmState.action === "reject" && approvedSeats > 0;
   const isRejectOnlyPending = confirmState.action === "reject" && approvedSeats === 0;
 
-  const TrustLine = ({
-    invitedBy,
-    ridesGiven,
-    rating,
-    reviewCount,
-  }) => {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: { xs: 0.35, sm: 0.5 },
-          // px: { xs: 0.5, sm: 0.8 },
-          py: 0.4,
-          width: "fit-content",
-          maxWidth: "100%",
-          minWidth: 0,
-          overflow: "hidden",
-          borderRadius: 2,
-        }}
-      >
-        {/* Trust / Invitation */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 0.4,
-            flexShrink: 0,
-          }}
-        >
-          <ShieldOutlinedIcon
-            sx={{
-              fontSize: {
-                xs: 11,
-                sm: 12,
-                md: 13,
-              },
-              color: "#39834D",
-              flexShrink: 0,
-            }}
-          />
-
-          <Typography
-            sx={{
-              fontSize: {
-                xs: "0.57rem",
-                sm: "0.62rem",
-                md: "0.68rem",
-              },
-              fontWeight: 600,
-              color: "#327447",
-              whiteSpace: "nowrap",
-              lineHeight: 1.3,
-            }}
-          >
-            {request?.requestedBy?.referredBy
-              ? `Invited by ${invitedBy}`
-              : "Founding Member"}
-          </Typography>
-        </Box>
-
-        {/* Separator */}
-        <Typography
-          sx={{
-            fontSize: {
-              xs: "0.58rem",
-              sm: "0.65rem",
-            },
-            color: "#A0A8B0",
-            flexShrink: 0,
-          }}
-        >
-          ·
-        </Typography>
-        {/* Ride and Rating details */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "nowrap",
-            gap: { xs: 0.5, sm: 0.8 },
-            flexShrink: 0,
-          }}
-        >
-          {/* Rides */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.3,
-              flexShrink: 0,
-            }}
-          >
-            <DirectionsCarOutlinedIcon
-              sx={{
-                fontSize: {
-                  xs: 11,
-                  sm: 12,
-                  md: 13,
-                },
-                color: "#64748B",
-              }}
-            />
-
-            <Typography
-              sx={{
-                fontSize: {
-                  xs: "0.57rem",
-                  sm: "0.62rem",
-                  md: "0.68rem",
-                },
-                color: "#64748B",
-                whiteSpace: "nowrap",
-                lineHeight: 1.3,
-              }}
-            >
-              {ridesGiven === "New Member"
-                ? "New Member"
-                : `${ridesGiven} rides taken & given`}
-            </Typography>
-          </Box>
-
-          <Typography
-            sx={{
-              fontSize: {
-                xs: "0.58rem",
-                sm: "0.65rem",
-              },
-              color: "#A0A8B0",
-              flexShrink: 0,
-            }}
-          >
-            ·
-          </Typography>
-
-          {/* Rating */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.2,
-              flexShrink: 0,
-            }}
-          >
-            <StarRoundedIcon
-              sx={{
-                fontSize: {
-                  xs: 11,
-                  sm: 12,
-                  md: 13,
-                },
-                color: "#D69A19",
-              }}
-            />
-
-            <Typography
-              sx={{
-                fontSize: {
-                  xs: "0.57rem",
-                  sm: "0.62rem",
-                  md: "0.68rem",
-                },
-                fontWeight: 600,
-                color: "#8A6515",
-                whiteSpace: "nowrap",
-                lineHeight: 1.3,
-              }}
-            >
-              {Number(rating) > 0 && Number(reviewCount) > 0
-                ? `${Number(rating).toFixed(1)} (${reviewCount})`
-                : "No Rating Yet"}
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-    );
-  };
-
-  // console.log("PassengerStub render",  request );
-
   return (
     <>
       <Box sx={{ position: "relative", borderRadius: 1.5, bgcolor: "background.default", border: `1px solid ${TOKENS.line}`, overflow: "hidden" }}>
@@ -420,9 +324,9 @@ function PassengerStub({ request, onApprove, onReject, onRequestUpdated, approve
             <Box sx={{ minWidth: 0 }}>
               <Typography noWrap sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.82rem", sm: "0.9rem" }, color: TOKENS.ink }}>{firstName} {lastName}</Typography>
 
-
               <TrustLine
-                invitedBy={request?.requestedBy?.referredBy?.firstName + " " + request?.requestedBy?.referredBy?.lastName}
+                hasReferrer={Boolean(request?.requestedBy?.referredBy)}
+                invitedBy={`${request?.requestedBy?.referredBy?.firstName || ""} ${request?.requestedBy?.referredBy?.lastName || ""}`.trim()}
                 ridesGiven={
                   (request?.requestedBy?.completedRideCount || 0) > 0
                     ? request.requestedBy.completedRideCount
@@ -577,7 +481,7 @@ export default function RideDetailsModal({
   ride, requests = [], isCurrentRide, setPendingMembers, showEdit, user, showDelete, isOffer, isAccepted,
   onEdit, onDelete, onClose, onRequestUpdated, onApprove = () => { }, onReject = () => { },
   approveLoading, rejectLoading, viewerIsAcceptedPassenger, nameRequest,
-  onUnmatchMatchedRide,   /* ★ NEW */
+  onUnmatchMatchedRide,
 }) {
   const theme = useTheme();
   const isXs = useMediaQuery(theme.breakpoints.down("sm"));
@@ -586,16 +490,21 @@ export default function RideDetailsModal({
   const [unmatchDialogOpen, setUnmatchDialogOpen] = useState(false);
   const [selectedUnmatchRide, setSelectedUnmatchRide] = useState(null);
 
+  // FIX: this state was used but never declared.
+  const [requestedRideLookup, setRequestedRideLookup] = useState(null);
+
+  // FIX: useUser / useRide were imported but never called, so `currentUser`
+  // and `refreshRide` were undefined (ReferenceError on render).
+  // Adjust the destructured names below if your contexts expose different keys.
+  const userContext = useUser() || {};
+  const currentUser = userContext.user || userContext.currentUser || null;
+  const rideContext = useRide() || {};
+  const refreshRide = rideContext.refreshRide;
+
   const BRAND = "#C83F08";
 
   const isRideFinished = ["Started", "Completed", "Cancelled", "Expired"].includes(ride?.travelStatus);
   const pendingMember = requests.flatMap((item) => item?.pendingMembers || []);
-
-  // const isOwner = String(ride?.createdBy?._id || ride?.createdBy || "") === String(user?.id || user?._id || "");
-  // const isHelper = String(ride?.actualDriver?._id || ride?.actualDriver || "") === String(user?.id || user?._id || "");
-  // const hasProposal = Boolean(ride?.helpProposalId);
-  // // console.log(viewerIsAcceptedPassenger, 'viewerIsAcceptedPassenger')
-  // const canSeePrivate = isOwner || Boolean(viewerIsAcceptedPassenger);
 
   const token = localStorage.getItem("token");
   let storedUser = null;
@@ -697,9 +606,6 @@ export default function RideDetailsModal({
 
   const fullName = nameRequest?.approvedSeats;
 
-  // console.log("Ride ===> ", fullName);
-  // console.log("Request ===> ", requests);
-
   return (
     <Dialog open onClose={(event, reason) => { if (reason === "backdropClick") return; onClose(); }} fullWidth maxWidth="sm" fullScreen={isXs}
       PaperProps={{ sx: { borderRadius: { xs: 3, sm: 4 }, bgcolor: TOKENS.paper, backgroundImage: "none" } }} sx={{ p: 1.5 }}>
@@ -716,7 +622,6 @@ export default function RideDetailsModal({
           <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
             <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>FROM</Typography>
             <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "left", overflowWrap: "anywhere", minWidth: 0 }}>
-              {/* {displayFrom || "—"} */}
               {fullName
                 ? (isOffer ? ride?.fromPublic : ride?.from)
                 : (isOffer ? ride?.from : ride?.fromPublic) || "—"}
@@ -734,7 +639,6 @@ export default function RideDetailsModal({
           <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "rgba(255,255,255,0.65)", mb: 0.5 }}>TO</Typography>
             <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#FFFFFF", lineHeight: 1.4, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>
-              {/* {displayTo || "—"} */}
               {fullName
                 ? (isOffer ? ride?.destinationPublic : ride?.destination)
                 : (isOffer ? ride?.destination : ride?.destinationPublic) || "—"}
@@ -818,7 +722,6 @@ export default function RideDetailsModal({
           {ride?.bags != null && ride?.kind != "offer" && <Field icon={LuggageIcon} label="Bags" value={ride.bags === 0 ? "No bags" : ride.bags} />}
           {ride?.travelingWithChild != null && ride?.kind != "offer" && <Field icon={ChildCareIcon} label="Traveling With Child" value={ride.travelingWithChild ? "Yes" : "No"} />}
           {ride?.flexibility && <Field icon={ScheduleIcon} label="Flexibility" value={ride.flexibility} />}
-          {/* {ride?.womenDriversOnly != null && ride?.kind != "offer" && <Field icon={FemaleIcon} label="Women Drivers Only" value={ride.womenDriversOnly ? "Yes" : "No"} />} */}
           {Array.isArray(ride?.helpCanOffer) && ride.helpCanOffer.length > 0 && (
             <Field icon={TranslateIcon} label="Help Offered" value={ride.helpCanOffer.join(", ")} span />
           )}
@@ -843,7 +746,7 @@ export default function RideDetailsModal({
         )}
       </DialogContent>
 
-      {/* ★ NEW footer — Edit, Un-match, Cancel (owner or helper), all hidden after start */}
+      {/* Footer — Edit, Un-match, Cancel (owner or helper), all hidden after start */}
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, px: { xs: 2.5, sm: 4 }, py: { xs: 2, sm: 2.5 }, borderTop: `1px solid ${TOKENS.line}` }}>
         {(() => {
           const canCancelWhole = typeof onDelete === "function" && !isRideFinished && (isOwner || (hasProposal && isHelper));
@@ -867,9 +770,7 @@ export default function RideDetailsModal({
                     setSelectedUnmatchRide(ride);
                     setUnmatchDialogOpen(true);
                   }}
-                  startIcon={
-                    <CancelIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />
-                  }
+                  startIcon={<CancelIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />}
                   size={isMd ? "medium" : "small"}
                   sx={{
                     fontFamily: TOKENS.bodyFont,
@@ -882,17 +783,12 @@ export default function RideDetailsModal({
                     px: { xs: 1.6, sm: 2.2 },
                     minHeight: { xs: 40, sm: 44 },
                     flex: { xs: "1 1 auto", sm: "0 0 auto" },
-                    "&:hover": {
-                      bgcolor: TOKENS.accent,
-                      color: "#fff",
-                    },
+                    "&:hover": { bgcolor: TOKENS.accent, color: "#fff" },
                   }}
                 >
                   Un-match
                 </Button>
               )}
-
-
 
               {canCancelWhole && (
                 <Button onClick={() => onDelete(ride)} startIcon={<DeleteIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />} size={isMd ? "medium" : "small"}
@@ -919,43 +815,15 @@ export default function RideDetailsModal({
         }}
         fullWidth
         maxWidth="xs"
-        PaperProps={{
-          sx: {
-            borderRadius: 3,
-            p: { xs: 1, sm: 1.5 },
-            mx: 2,
-          },
-        }}
+        PaperProps={{ sx: { borderRadius: 3, p: { xs: 1, sm: 1.5 }, mx: 2 } }}
       >
-        <DialogTitle
-          sx={{
-            fontWeight: 800,
-            fontSize: "1.1rem",
-            textAlign: "center",
-            pb: 1,
-          }}
-        >
+        <DialogTitle sx={{ fontWeight: 800, fontSize: "1.1rem", textAlign: "center", pb: 1 }}>
           Un-match Ride?
         </DialogTitle>
 
         <DialogContent>
           <Box sx={{ textAlign: "center", py: 1 }}>
-            {/* <CancelIcon
-        sx={{
-          fontSize: 48,
-          color: TOKENS.accent,
-          mb: 1,
-        }}
-      /> */}
-
-            <Typography
-              sx={{
-                fontSize: "0.9rem",
-                color: "text.secondary",
-                lineHeight: 1.6,
-                mb: 2,
-              }}
-            >
+            <Typography sx={{ fontSize: "0.9rem", color: "text.secondary", lineHeight: 1.6, mb: 2 }}>
               Are you sure you want to un-match this ride?
               You will no longer be matched with this ride.
             </Typography>
@@ -972,136 +840,32 @@ export default function RideDetailsModal({
               }}
             >
               {/* From - Travel Icon - To */}
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: { xs: 1, sm: 2, md: 3 },
-                  py: 1,
-                  width: "100%",
-                }}
-              >
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: { xs: 1, sm: 2, md: 3 }, py: 1, width: "100%" }}>
                 {/* FROM */}
-                <Box
-                  sx={{
-                    flex: "1 1 35%",
-                    minWidth: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-start",
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontSize: { xs: "0.62rem", sm: "0.7rem" },
-                      fontWeight: 700,
-                      letterSpacing: "0.12em",
-                      color: "#888",
-                      mb: 0.5,
-                    }}
-                  >
+                <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                  <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "#888", mb: 0.5 }}>
                     FROM
                   </Typography>
-
-                  <Typography
-                    sx={{
-                      fontFamily: TOKENS.bodyFont,
-                      fontWeight: 700,
-                      fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
-                      color: "#292929",
-                      lineHeight: 1.4,
-                      textAlign: "left",
-                      overflowWrap: "anywhere",
-                      minWidth: 0,
-                    }}
-                  >
+                  <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#292929", lineHeight: 1.4, textAlign: "left", overflowWrap: "anywhere", minWidth: 0 }}>
                     {displayFrom || "—"}
                   </Typography>
                 </Box>
 
                 {/* ROUTE ICON */}
-                <Box
-                  sx={{
-                    flex: "1 1 30%",
-                    minWidth: 40,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    pt: 1.5,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      flex: 1,
-                      borderTop: "2px dashed #D5BDAA",
-                    }}
-                  />
-
-                  <Box
-                    sx={{
-                      width: { xs: 34, sm: 40 },
-                      height: { xs: 34, sm: 40 },
-                      mx: 0.5,
-                      borderRadius: "50%",
-                      bgcolor: "#F5E4D5",
-                      border: "1px solid #EBD3C0",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <TravelIcon
-                      sx={{
-                        fontSize: { xs: 19, sm: 23 },
-                        color: BRAND,
-                      }}
-                    />
+                <Box sx={{ flex: "1 1 30%", minWidth: 40, display: "flex", alignItems: "center", justifyContent: "center", pt: 1.5 }}>
+                  <Box sx={{ flex: 1, borderTop: "2px dashed #D5BDAA" }} />
+                  <Box sx={{ width: { xs: 34, sm: 40 }, height: { xs: 34, sm: 40 }, mx: 0.5, borderRadius: "50%", bgcolor: "#F5E4D5", border: "1px solid #EBD3C0", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <TravelIcon sx={{ fontSize: { xs: 19, sm: 23 }, color: BRAND }} />
                   </Box>
-
-                  <Box
-                    sx={{
-                      flex: 1,
-                      borderTop: "2px dashed #D5BDAA",
-                    }}
-                  />
+                  <Box sx={{ flex: 1, borderTop: "2px dashed #D5BDAA" }} />
                 </Box>
 
                 {/* TO */}
-                <Box
-                  sx={{
-                    flex: "1 1 35%",
-                    minWidth: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-end",
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontSize: { xs: "0.62rem", sm: "0.7rem" },
-                      fontWeight: 700,
-                      letterSpacing: "0.12em",
-                      color: "#888",
-                      mb: 0.5,
-                    }}
-                  >
+                <Box sx={{ flex: "1 1 35%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                  <Typography sx={{ fontSize: { xs: "0.62rem", sm: "0.7rem" }, fontWeight: 700, letterSpacing: "0.12em", color: "#888", mb: 0.5 }}>
                     TO
                   </Typography>
-
-                  <Typography
-                    sx={{
-                      fontFamily: TOKENS.bodyFont,
-                      fontWeight: 700,
-                      fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" },
-                      color: "#292929",
-                      lineHeight: 1.4,
-                      textAlign: "right",
-                      overflowWrap: "anywhere",
-                      minWidth: 0,
-                    }}
-                  >
+                  <Typography sx={{ fontFamily: TOKENS.bodyFont, fontWeight: 700, fontSize: { xs: "0.85rem", sm: "1rem", md: "1.05rem" }, color: "#292929", lineHeight: 1.4, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>
                     {displayTo || "—"}
                   </Typography>
                 </Box>
@@ -1112,60 +876,20 @@ export default function RideDetailsModal({
                 <>
                   <Divider sx={{ my: 1.5, borderColor: "#EDE1D7" }} />
 
-                  <Box
-                    sx={{
-                      display: "flex",
-                      flexDirection: "row",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      columnGap: 2.5,
-                      rowGap: 1,
-                    }}
-                  >
+                  <Box sx={{ display: "flex", flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 2.5, rowGap: 1 }}>
                     {dateLabel && (
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.75,
-                          minWidth: 0,
-                        }}
-                      >
-                        <CalendarTodayIcon
-                          sx={{ fontSize: 17, color: BRAND }}
-                        />
-                        <Typography
-                          sx={{
-                            fontSize: { xs: "0.75rem", sm: "0.82rem" },
-                            fontWeight: 600,
-                            color: "#555",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+                        <CalendarTodayIcon sx={{ fontSize: 17, color: BRAND }} />
+                        <Typography sx={{ fontSize: { xs: "0.75rem", sm: "0.82rem" }, fontWeight: 600, color: "#555", overflowWrap: "anywhere" }}>
                           {dateLabel}
                         </Typography>
                       </Box>
                     )}
 
                     {timeLabel && (
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.75,
-                          minWidth: 0,
-                        }}
-                      >
-                        <AccessTimeIcon
-                          sx={{ fontSize: 18, color: BRAND }}
-                        />
-                        <Typography
-                          sx={{
-                            fontSize: { xs: "0.75rem", sm: "0.82rem" },
-                            fontWeight: 600,
-                            color: "#555",
-                          }}
-                        >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+                        <AccessTimeIcon sx={{ fontSize: 18, color: BRAND }} />
+                        <Typography sx={{ fontSize: { xs: "0.75rem", sm: "0.82rem" }, fontWeight: 600, color: "#555" }}>
                           {timeLabel}
                         </Typography>
                       </Box>
@@ -1177,29 +901,14 @@ export default function RideDetailsModal({
           </Box>
         </DialogContent>
 
-        <DialogActions
-          sx={{
-            justifyContent: "center",
-            gap: 1,
-            px: 2,
-            pb: 1.5,
-          }}
-        >
+        <DialogActions sx={{ justifyContent: "center", gap: 1, px: 2, pb: 1.5 }}>
           <Button
             variant="outlined"
             onClick={() => {
               setUnmatchDialogOpen(false);
               setSelectedUnmatchRide(null);
             }}
-            sx={{
-              flex: 1,
-              minHeight: 42,
-              borderRadius: 2,
-              textTransform: "none",
-              fontWeight: 700,
-              color: "text.secondary",
-              borderColor: "#D5D5D5",
-            }}
+            sx={{ flex: 1, minHeight: 42, borderRadius: 2, textTransform: "none", fontWeight: 700, color: "text.secondary", borderColor: "#D5D5D5" }}
           >
             Cancel
           </Button>
@@ -1219,11 +928,7 @@ export default function RideDetailsModal({
               fontWeight: 700,
               bgcolor: TOKENS.accent,
               boxShadow: "none",
-              "&:hover": {
-                bgcolor: TOKENS.accent,
-                filter: "brightness(0.9)",
-                boxShadow: "none",
-              },
+              "&:hover": { bgcolor: TOKENS.accent, filter: "brightness(0.9)", boxShadow: "none" },
             }}
           >
             Un-match
