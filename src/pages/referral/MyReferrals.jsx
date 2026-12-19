@@ -908,7 +908,7 @@ ${shareLink}`;
               >
                 WhatsApp
               </Button>
-              <Button
+              {/* <Button
                 variant="text"
                 size="small"
                 onClick={handleOpenShare}
@@ -920,7 +920,7 @@ ${shareLink}`;
                 }}
               >
                 Invite by phone
-              </Button>
+              </Button> */}
             </Stack>
           </Stack>
         </Paper>
