@@ -120,16 +120,24 @@ const escapeRegex = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // 2. NORMALIZE TEXT FOR OBFUSCATION
 const normalizeProfanityText = (value = "") => {
-  return value
-    .toLowerCase()
-    .replace(/[@]/g, "a")
-    .replace(/[!1|]/g, "i")
-    .replace(/[0]/g, "o")
-    .replace(/[3]/g, "e")
-    .replace(/[4]/g, "a")
-    .replace(/[5$]/g, "s")
-    .replace(/[7]/g, "t")
-    .replace(/[^a-z0-9\s]/g, "");
+    const replacements = {
+        "0": "o",
+        "1": "i",
+        "3": "e",
+        "4": "a",
+        "5": "s",
+        "7": "t",
+        "@": "a",
+        "$": "s",
+        "!": "i",
+        "|": "i",
+    };
+
+    return String(value)
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[013457@$!|]/g, (char) => replacements[char])
+        .trim();
 };
 
 // computed once instead of on every call
