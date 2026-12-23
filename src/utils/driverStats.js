@@ -56,10 +56,8 @@ export const getDriverStats = (user = {}) => {
     if (hasRating) {
         ratingLabel =
             `${ratingAvg.toFixed(1)} (${ratingCount})`;
-    } else if (ratingCount === 0) {
+    } else{
         ratingLabel = "No rating yet";
-    } else {
-        ratingLabel = "Rating unavailable";
     }
 
     return {

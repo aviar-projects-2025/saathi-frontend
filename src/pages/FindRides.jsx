@@ -82,8 +82,9 @@ const CATEGORY_OPTIONS = [
 
 const LANGUAGE_OPTIONS = ["Tamil", "English", "Hindi", "Telugu"];
 
+const DEFAULT_NEARBY_RADIUS_MI = 25;
+
 const RADIUS_OPTIONS = [
-  { label: "Any", value: null },
   { label: "10 mi", value: 10 },
   { label: "25 mi", value: 25 },
   { label: "50 mi", value: 50 },
@@ -104,7 +105,7 @@ const emptyFilters = {
   womenRidersOnly: false,
   dateFrom: "",
   dateTo: "",
-  radiusMi: null,
+  radiusMi: DEFAULT_NEARBY_RADIUS_MI,
 };
 
 /* ─────────── Filtering logic ─────────── */
@@ -115,13 +116,69 @@ const normalizeCategory = (s) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// Match city/state spellings consistently (e.g. Bloomington, IL / Illinois).
+const US_STATES = Object.fromEntries(
+  "AL:Alabama|AK:Alaska|AZ:Arizona|AR:Arkansas|CA:California|CO:Colorado|CT:Connecticut|DE:Delaware|DC:District of Columbia|FL:Florida|GA:Georgia|HI:Hawaii|ID:Idaho|IL:Illinois|IN:Indiana|IA:Iowa|KS:Kansas|KY:Kentucky|LA:Louisiana|ME:Maine|MD:Maryland|MA:Massachusetts|MI:Michigan|MN:Minnesota|MS:Mississippi|MO:Missouri|MT:Montana|NE:Nebraska|NV:Nevada|NH:New Hampshire|NJ:New Jersey|NM:New Mexico|NY:New York|NC:North Carolina|ND:North Dakota|OH:Ohio|OK:Oklahoma|OR:Oregon|PA:Pennsylvania|RI:Rhode Island|SC:South Carolina|SD:South Dakota|TN:Tennessee|TX:Texas|UT:Utah|VT:Vermont|VA:Virginia|WA:Washington|WV:West Virginia|WI:Wisconsin|WY:Wyoming"
+    .split("|").map((entry) => entry.split(":"))
+);
+
+const normalizeLocation = (value) =>
+  String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const containsLocation = (text, query) =>
+  (" " + normalizeLocation(text) + " ").includes(" " + normalizeLocation(query) + " ");
+
+// Handle the common saved-profile format "City, State".
+const parseCityState = (value) => {
+  const parts = String(value || "").split(",").map((part) => part.trim());
+  if (parts.length < 2) return null;
+  const state = normalizeLocation(parts[1]);
+  const match = Object.entries(US_STATES).find(
+    ([code, name]) => normalizeLocation(code) === state || normalizeLocation(name) === state
+  );
+  return match && parts[0] ? { city: parts[0], code: match[0], state: match[1] } : null;
+};
+
+const matchesLocation = (text, query) => {
+  if (!String(query || "").trim()) return true;
+  const parsed = parseCityState(query);
+  if (!parsed) return normalizeLocation(text).includes(normalizeLocation(query));
+  return containsLocation(text, parsed.city) &&
+    (containsLocation(text, parsed.code) || containsLocation(text, parsed.state));
+};
+
+// Send the city portion to the existing text-search API so full state names
+// and abbreviations both have a chance to match; enforce state locally.
+const toApiLocation = (value) => parseCityState(value)?.city || String(value || "").trim();
+
+// "All" explicitly clears geographic constraints; local mode uses manual
+// search, then GPS, then the city saved in the signed-in member's profile.
+const resolveSearchScope = (scope, appliedSearch, userLocation, memberCity) => {
+  if (scope === "all") {
+    return { activeGps: null, origin: "", destination: "", canSearch: true };
+  }
+
+  const manualOrigin = appliedSearch.from || appliedSearch.area;
+  const activeGps = manualOrigin ? null : userLocation;
+  const origin = manualOrigin || (activeGps ? "" : memberCity);
+
+  return {
+    activeGps,
+    origin,
+    destination: appliedSearch.destination,
+    canSearch: Boolean(origin || activeGps),
+  };
+};
+
 const normalizeRide = (ride) => {
   if (!ride) return null;
 
   const kind = (ride.kind || ride.type || ride.intent || "").toLowerCase();
 
-  const fromText = (ride.from || ride.fromLocation?.address || "").toLowerCase();
-  const toText = (ride.destination || ride.destinationLocation?.address || "").toLowerCase();
+  const fromText = [ride.from, ride.fromLocation?.address, ride.fromLocation?.city, ride.fromLocation?.state]
+    .filter(Boolean).join(", ");
+  const toText = [ride.destination, ride.destinationLocation?.address, ride.destinationLocation?.city, ride.destinationLocation?.state]
+    .filter(Boolean).join(", ");
 
   const authorLanguage = ride.createdBy?.language;
   const languages = Array.isArray(authorLanguage)
@@ -146,8 +203,10 @@ const normalizeRide = (ride) => {
     category: normalizeCategory(ride.category),
     transportMode: (ride.modeOfTravel || "").toLowerCase(),
     startTime: ride.startTime ? new Date(ride.startTime) : null,
-    lat: Number(ride.fromLocation?.latitude),
-    lng: Number(ride.fromLocation?.longitude),
+    lat: ride.fromLocation?.latitude == null || ride.fromLocation.latitude === ""
+      ? NaN : Number(ride.fromLocation.latitude),
+    lng: ride.fromLocation?.longitude == null || ride.fromLocation.longitude === ""
+      ? NaN : Number(ride.fromLocation.longitude),
   };
 };
 
@@ -181,10 +240,11 @@ const matchesFilters = (ride, filters, searchFrom, searchDestination, userLocati
     }
   }
 
-  if (searchFrom && !n.fromText.includes(searchFrom.toLowerCase())) return false;
-  if (searchDestination && !n.toText.includes(searchDestination.toLowerCase())) return false;
+  if (searchFrom && !matchesLocation(n.fromText, searchFrom)) return false;
+  if (searchDestination && !matchesLocation(n.toText, searchDestination)) return false;
 
-  if (userLocation && filters.radiusMi && Number.isFinite(n.lat) && Number.isFinite(n.lng)) {
+  if (userLocation && filters.radiusMi) {
+    if (!Number.isFinite(n.lat) || !Number.isFinite(n.lng)) return false;
     const R = 6371;
     const dLat = ((n.lat - userLocation.latitude) * Math.PI) / 180;
     const dLon = ((n.lng - userLocation.longitude) * Math.PI) / 180;
@@ -424,11 +484,15 @@ export default function FindRides() {
   const [hasMore, setHasMore] = useState(true);
   const LIMIT = 10;
   const loadingMoreRef = useRef(false);
+  const rideRequestRef = useRef({ id: 0, controller: null });
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchFrom, setSearchFrom] = useState("");
   const [searchFromLocation, setSearchFromLocation] = useState("");
   const [searchDestination, setSearchDestination] = useState("");
+  const [searchScope, setSearchScope] = useState("local");
+  // Draft inputs are applied only when Search or Enter is pressed.
+  const [appliedSearch, setAppliedSearch] = useState({ from: "", area: "", destination: "" });
 
   // draft and applied always move together (filters apply instantly)
   const [draftFilters, setDraftFilters] = useState(emptyFilters);
@@ -441,6 +505,39 @@ export default function FindRides() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState("");
 
+  const memberCity = String(currentUser?.city || "").trim();
+  const {
+    activeGps,
+    origin: effectiveSearchFrom,
+    destination: effectiveSearchDestination,
+    canSearch: hasSearchLocation,
+  } = resolveSearchScope(searchScope, appliedSearch, userLocation, memberCity);
+
+  const handleScopeChange = (nextScope) => {
+    if (nextScope === searchScope) return;
+    setSearchScope(nextScope);
+    setSearchFrom("");
+    setSearchFromLocation("");
+    setSearchDestination("");
+    setAppliedSearch({ from: "", area: "", destination: "" });
+  };
+
+  const handleSearch = () => {
+    setSearchScope("local");
+    setAppliedSearch({
+      from: searchFrom.trim(),
+      area: searchFromLocation.trim(),
+      destination: searchDestination.trim(),
+    });
+  };
+
+  const handleSearchKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleSearch();
+    }
+  };
+
   const token = localStorage.getItem("token");
   const resultsRef = useRef(null);
   const scrollStartRef = useRef(0);
@@ -452,17 +549,40 @@ export default function FindRides() {
 
   /* ─────────── Fetch rides ─────────── */
   const fetchRides = async ({ pageNumber = 1, reset = false } = {}) => {
-    if (loadingMoreRef.current) return;
+    if (!token || !hasSearchLocation) return;
+    if (!reset && loadingMoreRef.current) return;
+
+    // A new search must supersede an in-flight search or pagination request.
+    rideRequestRef.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = rideRequestRef.current.id + 1;
+    rideRequestRef.current = { id: requestId, controller };
+    loadingMoreRef.current = true;
+
+    if (reset) {
+      setLoading(true);
+      setLoadingMore(false);
+      setRides([]);
+      setPage(1);
+      setHasMore(true);
+    } else {
+      setLoadingMore(true);
+    }
 
     try {
-      if (reset) setLoading(true);
-      else setLoadingMore(true);
-      loadingMoreRef.current = true;
-
       const res = await axios.get(`${Api}/rides/get`, {
-        params: { type: "find", page: pageNumber, limit: LIMIT },
+        params: {
+          type: "find",
+          page: pageNumber,
+          limit: LIMIT,
+          searchFrom: toApiLocation(effectiveSearchFrom) || undefined,
+          searchDestination: toApiLocation(effectiveSearchDestination) || undefined,
+        },
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
+
+      if (rideRequestRef.current.id !== requestId || controller.signal.aborted) return;
 
       const body = res?.data || {};
       const newRides = Array.isArray(body.data) ? body.data : [];
@@ -478,17 +598,40 @@ export default function FindRides() {
         typeof body.hasMore === "boolean" ? body.hasMore : newRides.length === LIMIT
       );
     } catch (error) {
-      console.error("Find rides error:", error?.response?.data || error);
+      if (!controller.signal.aborted && rideRequestRef.current.id === requestId) {
+        console.error("Find rides error:", error?.response?.status || error.message);
+        setHasMore(false);
+      }
     } finally {
-      loadingMoreRef.current = false;
-      setLoading(false);
-      setLoadingMore(false);
+      if (rideRequestRef.current.id === requestId) {
+        loadingMoreRef.current = false;
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
 
   useEffect(() => {
+    if (!currentUser?._id || !hasSearchLocation || !token) {
+      rideRequestRef.current.controller?.abort();
+      rideRequestRef.current.id += 1;
+      loadingMoreRef.current = false;
+      setRides([]);
+      setHasMore(false);
+      setLoading(false);
+      setLoadingMore(false);
+      return;
+    }
+
     fetchRides({ pageNumber: 1, reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?._id, effectiveSearchFrom, effectiveSearchDestination,
+      activeGps?.latitude, activeGps?.longitude, hasSearchLocation, appliedSearch, searchScope, token]);
+
+  useEffect(() => () => {
+    rideRequestRef.current.controller?.abort();
+    rideRequestRef.current.id += 1;
+    loadingMoreRef.current = false;
   }, []);
 
   /* ─────────── Welcome banner logic ─────────── */
@@ -571,9 +714,16 @@ export default function FindRides() {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
 
-  const requestCurrentLocation = () => {
+  const requestCurrentLocation = (preferGps = false) => {
+    if (preferGps) {
+      setSearchScope("local");
+      setSearchFrom("");
+      setSearchFromLocation("");
+      setAppliedSearch((prev) => ({ ...prev, from: "", area: "" }));
+    }
     if (!navigator.geolocation) {
-      setLocationError("Location is not supported by this browser.");
+      setUserLocation(null);
+      setLocationError("Location is not supported by this browser. Using your profile city when available.");
       return;
     }
     setLocationLoading(true);
@@ -611,11 +761,35 @@ export default function FindRides() {
 
   useEffect(() => {
     requestCurrentLocation();
+
+    // When the browser reports permission being revoked, revert to profile city.
+    let permissionStatus;
+    let disposed = false;
+    const onPermissionChange = () => {
+      if (permissionStatus?.state === "denied") {
+        setUserLocation(null);
+        setLocationError("Location is off. Using your profile city when available.");
+      }
+    };
+    navigator.permissions?.query({ name: "geolocation" })
+      .then((status) => {
+        if (disposed) return;
+        permissionStatus = status;
+        permissionStatus.addEventListener("change", onPermissionChange);
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      permissionStatus?.removeEventListener("change", onPermissionChange);
+    };
   }, []);
 
   const getRideCoordinates = (ride) => {
-    const fromLatitude = Number(ride?.fromLocation?.latitude);
-    const fromLongitude = Number(ride?.fromLocation?.longitude);
+    const rawLat = ride?.fromLocation?.latitude;
+    const rawLng = ride?.fromLocation?.longitude;
+    if (rawLat == null || rawLng == null || rawLat === "" || rawLng === "") return null;
+    const fromLatitude = Number(rawLat);
+    const fromLongitude = Number(rawLng);
     if (Number.isFinite(fromLatitude) && Number.isFinite(fromLongitude)) {
       return { latitude: fromLatitude, longitude: fromLongitude };
     }
@@ -623,12 +797,12 @@ export default function FindRides() {
   };
 
   const getRideDistanceKm = (ride) => {
-    if (!userLocation) return Infinity;
+    if (!activeGps) return Infinity;
     const c = getRideCoordinates(ride);
     if (!c) return Infinity;
     return calculateDistanceKm(
-      userLocation.latitude,
-      userLocation.longitude,
+      activeGps.latitude,
+      activeGps.longitude,
       c.latitude,
       c.longitude
     );
@@ -726,7 +900,7 @@ export default function FindRides() {
             : `Until ${formatDate(appliedFilters.dateTo)}`,
       clear: clearKeys(["dateFrom", "dateTo"]),
     },
-    appliedFilters.radiusMi != null && {
+    activeGps && appliedFilters.radiusMi !== DEFAULT_NEARBY_RADIUS_MI && {
       key: "radius",
       label: `Within ${appliedFilters.radiusMi} mi`,
       clear: clearKeys(["radiusMi"]),
@@ -737,11 +911,11 @@ export default function FindRides() {
   const sortedVisibleRides = useMemo(() => {
     // FIX: argument order now matches matchesFilters' signature
     const filtered = rides.filter((ride) =>
-      matchesFilters(ride, appliedFilters, searchFrom, searchDestination, userLocation)
+      matchesFilters(ride, appliedFilters, effectiveSearchFrom, effectiveSearchDestination, activeGps)
     );
 
     return [...filtered].sort((a, b) => {
-      if (userLocation) {
+      if (activeGps) {
         const dA = getRideDistanceKm(a);
         const dB = getRideDistanceKm(b);
         const vA = Number.isFinite(dA);
@@ -753,7 +927,19 @@ export default function FindRides() {
       return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rides, userLocation, appliedFilters, searchFrom, searchDestination]);
+  }, [rides, activeGps, appliedFilters, effectiveSearchFrom, effectiveSearchDestination]);
+
+  // A page may contain no locally matching rides (e.g. the same city name
+  // in a different state). Continue until a match is found or pages end.
+  useEffect(() => {
+    if (!loading && !loadingMore && hasMore && hasSearchLocation &&
+        currentUser?._id && rides.length > 0 && sortedVisibleRides.length === 0 &&
+        !loadingMoreRef.current) {
+      fetchRides({ pageNumber: page + 1, reset: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, loadingMore, hasMore, hasSearchLocation, currentUser?._id,
+      rides.length, sortedVisibleRides.length, page]);
 
   /* ─────────── Filter Panel ───────────
      FIX: this is a render function (called as renderFilterPanel()), NOT a
@@ -1115,12 +1301,51 @@ export default function FindRides() {
                   overflow: "hidden",
                 }}
               >
+                <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+                  <Button
+                    variant={searchScope === "local" ? "contained" : "outlined"}
+                    aria-pressed={searchScope === "local"}
+                    onClick={() => handleScopeChange("local")}
+                    startIcon={<LocationOnIcon sx={{ fontSize: 17 }} />}
+                    sx={{
+                      borderRadius: 999,
+                      textTransform: "none",
+                      fontWeight: 700,
+                      boxShadow: "none",
+                      color: searchScope === "local" ? "#fff" : NAVY,
+                      bgcolor: searchScope === "local" ? NAVY : "transparent",
+                      borderColor: NAVY,
+                      "&:hover": { bgcolor: searchScope === "local" ? "#0F1E3D" : "#F3F6FA" },
+                    }}
+                  >
+                    Near me
+                  </Button>
+                  <Button
+                    variant={searchScope === "all" ? "contained" : "outlined"}
+                    aria-pressed={searchScope === "all"}
+                    onClick={() => handleScopeChange("all")}
+                    sx={{
+                      borderRadius: 999,
+                      textTransform: "none",
+                      fontWeight: 700,
+                      boxShadow: "none",
+                      color: searchScope === "all" ? "#fff" : NAVY,
+                      bgcolor: searchScope === "all" ? NAVY : "transparent",
+                      borderColor: NAVY,
+                      "&:hover": { bgcolor: searchScope === "all" ? "#0F1E3D" : "#F3F6FA" },
+                    }}
+                  >
+                    All rides
+                  </Button>
+                </Stack>
+
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mb: { xs: 1.25, sm: 1.75 } }}>
                   <TextField
                     size="small"
                     placeholder="From (US city or airport)"
                     value={searchFrom}
                     onChange={(e) => setSearchFrom(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
                     sx={searchInputSx}
                   />
                   <TextField
@@ -1128,12 +1353,13 @@ export default function FindRides() {
                     placeholder="To (US city or airport)"
                     value={searchDestination}
                     onChange={(e) => setSearchDestination(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
                     sx={searchInputSx}
                   />
                   <Button
                     variant="contained"
                     startIcon={<SearchIcon sx={{ fontSize: 18 }} />}
-                    onClick={() => fetchRides({ pageNumber: 1, reset: true })}
+                    onClick={handleSearch}
                     sx={{
                       bgcolor: NAVY,
                       color: "#fff",
@@ -1169,11 +1395,11 @@ export default function FindRides() {
                   }}
                 >
                   <Button
-                    onClick={requestCurrentLocation}
+                    onClick={() => requestCurrentLocation(true)}
                     disabled={locationLoading}
                     startIcon={
                       <LocationOnIcon
-                        sx={{ fontSize: { xs: 16, sm: 18, md: 15 }, color: userLocation ? "#2E7D32" : RUST }}
+                        sx={{ fontSize: { xs: 16, sm: 18, md: 15 }, color: activeGps ? "#2E7D32" : RUST }}
                       />
                     }
                     sx={{
@@ -1183,17 +1409,17 @@ export default function FindRides() {
                       borderRadius: 999,
                       px: { xs: 2, sm: 2, md: 1 },
                       py: 0.75,
-                      border: `1.5px solid ${userLocation ? "#A5D6A7" : RUST}`,
-                      bgcolor: userLocation ? "#EAF6EC" : "#fff",
+                      border: `1.5px solid ${activeGps ? "#A5D6A7" : RUST}`,
+                      bgcolor: activeGps ? "#EAF6EC" : "#fff",
                       whiteSpace: "nowrap",
                       alignSelf: { xs: "stretch", md: "center" },
-                      "&:hover": { bgcolor: userLocation ? "#E0F2E3" : "#FFF5EC" },
+                      "&:hover": { bgcolor: activeGps ? "#E0F2E3" : "#FFF5EC" },
                     }}
                   >
                     <Typography
                       sx={{
                         fontSize: { xs: 12.5, sm: 13, md: 10.5 },
-                        color: userLocation ? "#2E7D32" : RUST,
+                        color: activeGps ? "#2E7D32" : RUST,
                         fontWeight: 600,
                       }}
                     >
@@ -1205,9 +1431,10 @@ export default function FindRides() {
 
                   <TextField
                     size="small"
-                    placeholder="City or zip"
+                    placeholder={searchScope === "local" && !activeGps && memberCity ? memberCity : "City or ZIP"}
                     value={searchFromLocation}
                     onChange={(e) => setSearchFromLocation(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
                     sx={{
                       flex: 1,
                       minWidth: { xs: 0, md: 160 },
@@ -1221,7 +1448,7 @@ export default function FindRides() {
                     }}
                   />
 
-                  {(userLocation || searchFromLocation.trim().length > 0) && (
+                  {activeGps && (
                     <Box sx={{ display: "flex", flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
                       <Typography sx={{ fontSize: { xs: 12, sm: 13 }, color: "text.secondary" }}>within</Typography>
                       <Box sx={{ display: "flex", flexDirection: "row", gap: 0.5 }}>
@@ -1246,10 +1473,15 @@ export default function FindRides() {
                 </Box>
 
                 <Typography sx={{ fontSize: { xs: 11.5, sm: 12.5 }, color: "text.secondary", mt: { xs: 1.25, sm: 1.75 }, lineHeight: 1.5 }}>
-                  {sortedVisibleRides.length} ride{sortedVisibleRides.length === 1 ? "" : "s"} near {searchFrom || "your area"}. Your location is used only for this search and is not stored.
+                  {searchScope === "all"
+                    ? `Showing ${sortedVisibleRides.length} ride${sortedVisibleRides.length === 1 ? "" : "s"} across all locations.`
+                    : hasSearchLocation
+                      ? `${sortedVisibleRides.length} ride${sortedVisibleRides.length === 1 ? "" : "s"} ${activeGps ? `within ${appliedFilters.radiusMi} mi of your current location` : `near ${effectiveSearchFrom}`}.`
+                      : "Add a city to your profile or enter a search location to find rides."}
+                  {" "}Your location is used only for this search and is not stored.
                 </Typography>
 
-                {locationError && (
+                {searchScope === "local" && locationError && (
                   <Typography sx={{ fontSize: { xs: 11.5, sm: 12 }, color: "#929595ff", mt: 0.75 }}>
                     {locationError}
                   </Typography>
