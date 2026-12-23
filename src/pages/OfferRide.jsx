@@ -1077,51 +1077,72 @@ export default function OfferRide({ ride, requestRide, onSave, onClose, setOpen 
   // 1. PROFANITY FILTER
   // ====================
 
-  
-const sanitizeProfanity = (value = "") => {
-  if (!value) return "";
+  const normalizeProfanityText = (value = "") => {
+    const replacements = {
+      "0": "o",
+      "1": "i",
+      "3": "e",
+      "4": "a",
+      "5": "s",
+      "7": "t",
+      "@": "a",
+      "$": "s",
+      "!": "i",
+      "|": "i",
+    };
 
-  let sanitized = value;
+    return String(value)
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[013457@$!|]/g, (char) => replacements[char])
+      .trim();
+  };
 
-  // Normalize bad words for comparison
-  const normalizedBadWords = new Set(
-    BAD_WORDS.map((word) =>
-      normalizeProfanityText(word)
-    )
-  );
 
-  // Check only completed words (space or punctuation).
-  // Do not check the word currently being typed.
-  sanitized = sanitized.replace(
-    /[a-zA-Z0-9@!|$]+/g,
-    (word, offset, fullText) => {
+  const sanitizeProfanity = (value = "") => {
+    if (!value) return "";
 
-      const nextChar = fullText[offset + word.length];
+    let sanitized = value;
 
-      // If the word is at the end of input,
-      // allow the user to continue typing.
-      if (!nextChar) return word;
+    // Normalize bad words for comparison
+    const normalizedBadWords = new Set(
+      BAD_WORDS.map((word) =>
+        normalizeProfanityText(word)
+      )
+    );
 
-      // Only validate when a word is completed
-      if (/[a-zA-Z0-9]/.test(nextChar)) {
-        return word;
+    // Check only completed words (space or punctuation).
+    // Do not check the word currently being typed.
+    sanitized = sanitized.replace(
+      /[a-zA-Z0-9@!|$]+/g,
+      (word, offset, fullText) => {
+
+        const nextChar = fullText[offset + word.length];
+
+        // If the word is at the end of input,
+        // allow the user to continue typing.
+        if (!nextChar) return word;
+
+        // Only validate when a word is completed
+        if (/[a-zA-Z0-9]/.test(nextChar)) {
+          return word;
+        }
+
+        const normalized =
+          normalizeProfanityText(word);
+
+        return normalizedBadWords.has(normalized)
+          ? ""
+          : word;
       }
+    );
 
-      const normalized =
-        normalizeProfanityText(word);
-
-      return normalizedBadWords.has(normalized)
-        ? ""
-        : word;
-    }
-  );
-
-  // Clean extra spaces
-  return sanitized
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n");
-};
+    // Clean extra spaces
+    return sanitized
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n");
+  };
 
 
   // 2. EMAIL FILTER

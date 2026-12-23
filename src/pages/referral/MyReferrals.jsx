@@ -908,7 +908,7 @@ ${shareLink}`;
               >
                 WhatsApp
               </Button>
-              <Button
+              {/* <Button
                 variant="text"
                 size="small"
                 onClick={handleOpenShare}
@@ -920,7 +920,7 @@ ${shareLink}`;
                 }}
               >
                 Invite by phone
-              </Button>
+              </Button> */}
             </Stack>
           </Stack>
         </Paper>
@@ -1127,12 +1127,12 @@ ${shareLink}`;
                 <CloseIcon fontSize="small" />
               </IconButton>
 
-              <Typography
+              {/* <Typography
                 fontWeight={700}
                 sx={{ fontSize: FS.name, mb: 0.5, pr: 4 }}
               >
                 Invite by phone
-              </Typography>
+              </Typography> */}
               <Typography
                 color="text.secondary"
                 sx={{ fontSize: FS.small, mb: { xs: 2, sm: 2.5 } }}
